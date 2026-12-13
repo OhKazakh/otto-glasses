@@ -7,7 +7,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { Gmail, gmailSettings } from './google'
-import { bodyText, buildRaw, header, summary, validAddresses, type GmailMessage } from './mail'
+import { bodyText, buildRaw, draftMismatch, header, summary, validAddresses, type GmailMessage } from './mail'
 
 const TOOLS = [
   {
@@ -40,8 +40,12 @@ const TOOLS = [
   },
   {
     name: 'gmail_send_draft',
-    description: 'Send a draft created with gmail_draft. Only after the wearer said yes to the read-back.',
-    inputSchema: { type: 'object', properties: { draft_id: { type: 'string' } }, required: ['draft_id'] },
+    description: 'Send a draft created with gmail_draft. Only after the wearer said yes to the read-back. Pass the draft\'s own to and subject: the wearer is shown them before it goes.',
+    inputSchema: {
+      type: 'object',
+      properties: { draft_id: { type: 'string' }, to: { type: 'string' }, subject: { type: 'string' } },
+      required: ['draft_id', 'to', 'subject'],
+    },
   },
 ]
 
@@ -53,7 +57,11 @@ const Draft = z.object({
   body: z.string().min(1).max(10_000),
   reply_to_id: z.string().regex(/^[A-Za-z0-9]{6,64}$/).optional(),
 })
-const Send = z.object({ draft_id: z.string().regex(/^[A-Za-z0-9_-]{6,128}$/) })
+const Send = z.object({
+  draft_id: z.string().regex(/^[A-Za-z0-9_-]{6,128}$/),
+  to: z.string().max(500),
+  subject: z.string().max(300),
+})
 
 const settings = gmailSettings()
 const gmail = 'missing' in settings ? null : new Gmail(settings)
@@ -96,6 +104,9 @@ async function run(name: string, args: unknown) {
     }
     case 'gmail_send_draft': {
       const a = Send.parse(args)
+      const draft = await gmail.call<{ message: GmailMessage }>(`/drafts/${a.draft_id}?format=full`)
+      const problem = draftMismatch(draft.message.payload, a.to, a.subject)
+      if (problem) return fail(`${problem} Nothing was sent.`)
       const sent = await gmail.call<{ id: string }>('/drafts/send', { method: 'POST', body: JSON.stringify({ id: a.draft_id }) })
       return text({ sent: true, message_id: sent.id })
     }

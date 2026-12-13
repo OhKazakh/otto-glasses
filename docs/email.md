@@ -7,7 +7,7 @@ Otto's brain gets four Gmail tools from `bridge/src/gmail/server.ts`, our own sm
 | `gmail_search` | Gmail search ("is:unread newer_than:1d") → sender, subject, date, snippet | yes |
 | `gmail_read` | one message as plain text, quoted parts dropped, max 4000 chars | yes |
 | `gmail_draft` | creates a draft (new or reply in thread); nothing is sent | yes |
-| `gmail_send_draft` | sends a draft | **no**: Claude Code asks, the question goes to the phone, you answer by voice, nod or tap |
+| `gmail_send_draft` | sends a draft, only if the recipient and subject it was given match the draft | **no**: Claude Code asks, the question goes to the phone, you answer by voice, nod or tap |
 
 Scopes: `gmail.readonly` and `gmail.compose`. Otto can't delete mail, change labels or touch settings.
 The token is in `~/.otto/gmail-token.json` (mode 600, outside the repo). Sign-in refuses any account other than `GMAIL_ACCOUNT` and revokes the token if you pick the wrong one.

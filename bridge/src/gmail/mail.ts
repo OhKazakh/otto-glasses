@@ -53,11 +53,11 @@ export function htmlToText(html: string): string {
     .replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&') // last, so "&amp;lt;" stays the text "&lt;"
 }
 
 function tidy(text: string): string {
@@ -91,6 +91,19 @@ export function cleanHeader(value: string): string {
 export function validAddresses(to: string): boolean {
   const list = to.split(',').map((s) => s.trim()).filter(Boolean)
   return list.length > 0 && list.length <= 10 && list.every((a) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(a.replace(/^.*<(.+)>$/, '$1')))
+}
+
+// Subjects are stored RFC 2047 encoded; Gmail may hand them back either way.
+const decodeWords = (s: string) =>
+  s.replace(/=\?utf-8\?b\?([^?]*)\?=/gi, (_, b64: string) => Buffer.from(b64, 'base64').toString('utf8'))
+
+// Why a draft may not be sent as described, or null if it is exactly that. The wearer approves
+// the recipient and subject given to the send tool, so the draft must have the same ones.
+export function draftMismatch(payload: GmailPart | undefined, to: string, subject: string): string | null {
+  if (header(payload, 'Cc') || header(payload, 'Bcc')) return 'The draft has Cc or Bcc recipients.'
+  if (header(payload, 'To').trim() !== cleanHeader(to)) return 'The recipient does not match the draft.'
+  if (decodeWords(header(payload, 'Subject')).trim() !== cleanHeader(subject)) return 'The subject does not match the draft.'
+  return null
 }
 
 // RFC 2822 message, base64url, for drafts.create. Subject is RFC 2047 encoded so any language works.

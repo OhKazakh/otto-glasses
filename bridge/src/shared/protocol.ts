@@ -63,7 +63,6 @@ export const Ask = z.object({
   image: Image.optional(),
   context: Context,
   timings: Timings.optional(),
-  queue_if_offline: z.boolean().default(false),
 })
 export const Verdict = z.object({
   type: z.literal('verdict'),
@@ -124,7 +123,7 @@ export type ToShim =
 export type ToPhone =
   | { type: 'hello_ok'; protocol: number; brain: 'up' | 'down' }
   | { type: 'brain'; state: 'up' | 'down' }
-  | { type: 'ack'; id: string; received_at: number; queued: boolean }
+  | { type: 'ack'; id: string; received_at: number }
   | ({ type: 'reply' } & ReplyBody)
   | ({ type: 'approval' } & ApprovalBody)
   | { type: 'approval_closed'; request_id: string }
@@ -146,7 +145,6 @@ export type ErrorCode =
   | 'duplicate_id'
   | 'bad_image'
   | 'unknown_request'
-  | 'queue_full'
   | 'expired'
 
 export function parseJson(raw: string | Buffer): unknown {

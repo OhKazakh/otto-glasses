@@ -3,8 +3,7 @@ import Foundation
 /// The languages Otto speaks. Everything that differs between them is in this file.
 ///
 /// To add one: add a case here, write its `LanguagePack` below, and add its code to
-/// `Lang` in `bridge/src/shared/protocol.ts`, the reply tool in `bridge/src/channel/shim.ts`
-/// and the list in `bridge/src/gateway/page.html`.
+/// `Lang` in `bridge/src/shared/protocol.ts` and the list in `bridge/src/gateway/page.html`.
 public enum Lang: String, CaseIterable, Sendable, Identifiable {
   case en, ru, ko, es, fr, de, pt, it, ja
   public var id: String { rawValue }
@@ -125,13 +124,13 @@ extension LanguagePack {
     remember: ["remember"],
     leadIns: ["remember this", "remember that"],
     cues: ["this", "these", "here", "in my hand", "i put", "i left"],
-    yes: ["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "do it", "go ahead", "allow", "confirm", "please do"],
+    yes: ["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "do it", "go ahead", "allow", "confirm", "please do", "send it"],
     no: ["no", "nope", "nah", "don't", "dont", "do not", "cancel", "stop", "deny", "never mind", "nevermind"],
     stopWords: ["stop"],
     cameraOffCommands: ["camera off", "turn off the camera", "turn the camera off", "turn camera off",
                         "stop the camera", "no camera"],
     cameraOnCommands: ["camera on", "turn on the camera", "turn the camera on", "turn camera on"],
-    fillers: ["please"],
+    fillers: ["please", "thanks", "thank you"],
     timeQuestions: [
       "what time is it", "what's the time", "what is the time", "tell me the time", "time", "what time is it now",
       "what time is it right now", "do you know what time it is", "the time",
@@ -175,7 +174,7 @@ extension LanguagePack {
     remember: ["запомни"],
     leadIns: ["запомни это", "запомни что"],
     cues: ["это", "эти", "тут", "здесь", "в руке"],
-    yes: ["да", "ага", "давай", "конечно", "подтверждаю", "разрешаю", "угу"],
+    yes: ["да", "ага", "давай", "конечно", "подтверждаю", "разрешаю", "угу", "отправь", "отправляй"],
     no: ["нет", "не надо", "не нужно", "отмена", "отменить", "стоп", "запрещаю"],
     stopWords: ["стоп", "хватит"],
     cameraOffCommands: ["камера выкл", "камеру выключи", "выключи камеру", "камера выключена", "выключить камеру"],
@@ -213,7 +212,7 @@ extension LanguagePack {
     remember: ["기억"],
     leadIns: ["이거 기억해", "이거 기억해 줘"],
     cues: ["이거", "이것", "여기", "손에"],
-    yes: ["네", "예", "응", "어", "좋아", "그래", "해 줘", "해줘", "허용"],
+    yes: ["네", "예", "응", "어", "좋아", "그래", "해 줘", "해줘", "허용", "보내 주세요", "보내 줘", "보내줘", "보내"],
     no: ["아니", "아니요", "아니오", "아뇨", "취소", "하지 마", "하지마", "안 돼", "안돼"],
     stopWords: ["그만", "멈춰"],
     cameraOffCommands: ["카메라 꺼", "카메라 끄기", "카메라 꺼줘", "카메라 오프"],
@@ -253,7 +252,7 @@ extension LanguagePack {
     remember: ["recuerda"],
     leadIns: ["recuerda esto", "recuerda que"],
     cues: ["esto", "aquí", "en mi mano"],
-    yes: ["sí", "si", "claro", "vale", "hazlo", "adelante", "confirmo"],
+    yes: ["sí", "si", "claro", "vale", "hazlo", "adelante", "confirmo", "envíalo"],
     no: ["no", "cancela", "cancelar", "déjalo", "detente"],
     stopWords: ["detente", "basta", "silencio"],
     cameraOffCommands: ["apaga la cámara", "cámara apagada", "desactiva la cámara"],
@@ -294,7 +293,7 @@ extension LanguagePack {
     remember: ["retiens", "souviens-toi", "rappelle-toi"],
     leadIns: ["retiens ça", "retiens que", "souviens-toi de ça", "souviens-toi que"],
     cues: ["ça", "ceci", "ici", "dans ma main"],
-    yes: ["oui", "ouais", "d'accord", "vas-y", "bien sûr"],
+    yes: ["oui", "ouais", "d'accord", "vas-y", "bien sûr", "envoie-le", "envoie"],
     no: ["non", "annule", "annuler", "arrête", "laisse tomber"],
     stopWords: ["arrête", "silence", "tais-toi"],
     cameraOffCommands: ["coupe la caméra", "éteins la caméra", "caméra éteinte", "désactive la caméra"],
@@ -336,7 +335,7 @@ extension LanguagePack {
     remember: ["merk dir", "merke dir", "erinnere dich"],
     leadIns: ["merk dir das", "merke dir das", "merk dir dass"],
     cues: ["das hier", "hier", "in meiner hand"],
-    yes: ["ja", "jawohl", "klar", "mach das", "mach es", "erlauben", "bestätigen"],
+    yes: ["ja", "jawohl", "klar", "mach das", "mach es", "erlauben", "bestätigen", "senden", "sende es"],
     no: ["nein", "nee", "nicht", "abbrechen", "lass es", "stopp"],
     stopWords: ["stopp", "halt", "ruhe", "aufhören"],
     cameraOffCommands: ["kamera aus", "kamera ausschalten", "schalte die kamera aus", "mach die kamera aus"],
@@ -378,7 +377,7 @@ extension LanguagePack {
     remember: ["lembre", "lembra", "memorize"],
     leadIns: ["lembre disto", "lembra disso", "lembre que", "lembra que"],
     cues: ["isto", "isso", "disto", "disso", "aqui", "na minha mão"],
-    yes: ["sim", "claro", "pode", "pode ser", "faça", "confirmo"],
+    yes: ["sim", "claro", "pode", "pode ser", "faça", "confirmo", "envie", "envia", "pode enviar"],
     no: ["não", "nao", "cancela", "cancelar", "deixa", "pare"],
     stopWords: ["pare", "parar", "chega", "silêncio"],
     cameraOffCommands: ["desligar a câmera", "desligue a câmera", "desliga a câmera", "câmera desligada"],
@@ -422,7 +421,7 @@ extension LanguagePack {
     remember: ["ricorda", "ricordati", "memorizza"],
     leadIns: ["ricorda questo", "ricordati questo", "ricorda che", "ricordati che"],
     cues: ["qui", "qua", "in mano"],
-    yes: ["sì", "si", "certo", "va bene", "fallo", "confermo", "consenti"],
+    yes: ["sì", "si", "certo", "va bene", "fallo", "confermo", "consenti", "invialo", "invia"],
     no: ["no", "annulla", "lascia perdere", "fermati", "non farlo"],
     stopWords: ["basta", "fermati", "silenzio"],
     cameraOffCommands: ["spegni la fotocamera", "spegni la telecamera", "fotocamera spenta"],
@@ -463,7 +462,7 @@ extension LanguagePack {
     remember: ["覚えて"],
     leadIns: ["これ覚えて", "これを覚えて", "覚えておいて"],
     cues: ["これ", "ここ", "手に"],
-    yes: ["はい", "うん", "ええ", "いいよ", "お願い", "お願いします", "はいお願いします", "許可"],
+    yes: ["はい", "うん", "ええ", "いいよ", "お願い", "お願いします", "はいお願いします", "許可", "はい送ってください", "送ってください", "送って"],
     no: ["いいえ", "いや", "だめ", "やめて", "キャンセル", "やめとく", "違う"],
     stopWords: ["ストップ", "やめて", "止めて", "静かに"],
     cameraOffCommands: ["カメラオフ", "カメラを切って", "カメラを消して", "カメラ停止"],

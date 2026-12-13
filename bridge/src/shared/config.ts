@@ -16,8 +16,7 @@ export interface Config {
   stateDir: string // inbox and logs; outside the repo
   memoryDir: string // the brain's memory files (brain/memory)
   inboxTtlMs: number
-  queueMax: number
-  queueTtlMs: number
+  answerTtlMs: number
   idleClearMs: number // clear the brain's context after this long without questions (0 = never)
   brain: string // 'claude' (Claude Code and its channel), or another brain from src/brain/main.ts
   brainTimeoutMs: number // other brains: give up on one question after this long
@@ -71,8 +70,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     stateDir,
     memoryDir: env.OTTO_MEMORY_DIR ?? join(import.meta.dir, '..', '..', '..', 'brain', 'memory'),
     inboxTtlMs: 10 * 60_000,
-    queueMax: 20,
-    queueTtlMs: 15 * 60_000,
+    answerTtlMs: 15 * 60_000,
     idleClearMs: Number(env.OTTO_IDLE_CLEAR_MIN ?? 60) * 60_000,
     brain,
     model: env.OTTO_MODEL || own('OTTO_MODEL'),

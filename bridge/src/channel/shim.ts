@@ -9,7 +9,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import { z } from 'zod'
 import { loadConfig } from '../shared/config'
 import { gatewayLink } from '../shared/gateway-link'
-import { ReplyBody, describeError } from '../shared/protocol'
+import { ActionType, Lang, ReplyBody, describeError } from '../shared/protocol'
 
 const cfg = loadConfig()
 const GATEWAY_URL = process.env.OTTO_GATEWAY_URL ?? `ws://127.0.0.1:${cfg.port}/shim`
@@ -32,7 +32,7 @@ const REPLY_TOOL = {
     properties: {
       id: { type: 'string', description: 'The id attribute from the <channel> tag.' },
       speak: { type: 'string', description: 'What to say aloud. Plain sentences, no markdown, 1-3 sentences unless asked for more.' },
-      lang: { type: 'string', enum: ['en', 'ru', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'ja'], description: 'Language to speak in: the language the wearer used.' },
+      lang: { type: 'string', enum: Lang.options, description: 'Language to speak in: the language the wearer used.' },
       card: { type: 'string', description: 'Optional: a short line (max 80 chars) for the lock screen.' },
       actions: {
         type: 'array',
@@ -40,7 +40,7 @@ const REPLY_TOOL = {
         items: {
           type: 'object',
           properties: {
-            type: { type: 'string', enum: ['reminder.add', 'calendar.add', 'contact.add', 'timer.start', 'map.open', 'photo.request'] },
+            type: { type: 'string', enum: ActionType.options },
             params: {
               type: 'object',
               description:
@@ -96,7 +96,7 @@ mcp.setRequestHandler(CallToolRequestSchema, async (req) => {
   if (res === 'unreachable') return { isError: true, content: [{ type: 'text', text: 'gateway unreachable; the reply was not delivered' }] }
   if (!res) return { isError: true, content: [{ type: 'text', text: 'gateway did not confirm the reply' }] }
   if (res.error) return { isError: true, content: [{ type: 'text', text: res.error }] }
-  return { content: [{ type: 'text', text: res.delivered ? 'sent' : 'queued: no phone connected, it will be delivered when one reconnects' }] }
+  return { content: [{ type: 'text', text: res.delivered ? 'sent' : 'not delivered: the phone that asked has disconnected' }] }
 })
 
 const PermissionRequest = z.object({

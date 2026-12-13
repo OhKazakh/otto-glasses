@@ -55,7 +55,6 @@
     <div class="opts">
       <label>Language <select id="lang"><option>en</option><option>ru</option><option>ko</option><option>es</option><option>fr</option><option>de</option><option>pt</option><option>it</option><option>ja</option></select></label>
       <label>Photo <input id="img" type="file" accept="image/*"></label>
-      <label><input id="queue" type="checkbox"> queue if brain is offline</label>
     </div>
     <button id="send" type="submit">Send</button>
   </form>
@@ -92,7 +91,6 @@ function handle(m) {
   switch (m.type) {
     case 'hello_ok': pill($('conn'), true, 'gateway connected'); pill($('brain'), m.brain === 'up', 'brain ' + m.brain); break
     case 'brain': pill($('brain'), m.state === 'up', 'brain ' + m.state); add('sys', m.state === 'up' ? 'Brain connected.' : 'Brain offline.'); break
-    case 'ack': if (m.queued) add('sys', 'Queued until the brain is back.'); break
     case 'reply': {
       const t0 = sent.get(m.id); sent.delete(m.id)
       const bits = [m.lang]
@@ -141,7 +139,7 @@ $('f').onsubmit = async (e) => {
   if (!text || ws?.readyState !== 1) return
   const id = 'web-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   const msg = {
-    type: 'ask', id, text, lang: $('lang').value, queue_if_offline: $('queue').checked,
+    type: 'ask', id, text, lang: $('lang').value,
     context: { time: new Date().toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, source: 'web', mode: 'normal' },
   }
   let url

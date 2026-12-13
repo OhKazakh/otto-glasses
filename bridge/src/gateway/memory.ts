@@ -15,16 +15,17 @@ export interface StorageItem {
 
 // A visual note: "- 2026-12-06 00:10 | keys on the hallway shelf | photo: visual/<question id>.jpg | keep"
 // The brain writes only the line; the gateway copies the photo when the reply goes out.
-const NOTE = /^- (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})\b/
+const NOTE = /^- (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(Z|[+-]\d{2}:\d{2})?/
 
-// Drops notes older than the TTL unless they end in "| keep". Times are the Mac's local time.
+// Drops notes older than the TTL unless they end in "| keep". The offset is the phone's, so a
+// note stays right while travelling; without one the time is read as the Mac's.
 export function pruneVisualNotes(text: string, now: number, ttlMs = VISUAL_TTL_MS): { text: string; removed: number } {
   let removed = 0
   const kept = text.split('\n').filter((line) => {
     const m = NOTE.exec(line)
     if (!m) return true
     if (/\|\s*keep\s*$/i.test(line)) return true
-    const at = new Date(`${m[1]}T${m[2]}:00`).getTime()
+    const at = new Date(`${m[1]}T${m[2]}:00${m[3] ?? ''}`).getTime()
     if (Number.isNaN(at) || now - at <= ttlMs) return true
     removed++
     return false

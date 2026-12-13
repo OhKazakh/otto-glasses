@@ -1,5 +1,5 @@
-// All that is specific to one model. To add another (Gemini CLI, an HTTP API), implement this
-// and add it to PROVIDERS in main.ts; agent.ts does the rest.
+// All that is specific to one model. To add another kind, implement this and add it to
+// makeBrain in brains.ts; agent.ts does the rest.
 export interface Turn {
   instructions: string // how to behave; send it in whatever way the model takes instructions
   prompt: string // this question

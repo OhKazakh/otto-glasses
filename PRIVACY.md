@@ -25,7 +25,7 @@ Your AI provider (with OpenRouter, also whoever runs the model), Google, Spotify
 
 - "Remember this" notes and photos: 24 hours, unless you say "keep".
 - Other saved notes and facts: until you delete them.
-- Your AI tool may keep its own session history on the Mac (Claude Code: under `~/.claude/projects/`; Codex: under `~/.otto/codex-home/`), and your provider keeps data as your account settings say. API and local-model brains keep only the recent turns, in memory, until the brain is cleared or stopped.
+- Your AI tool may keep its own session history on the Mac (Claude Code: under `~/.otto/claude-config/projects/`; Codex: under `~/.otto/codex-home/`), and your provider keeps data as your account settings say. API and local-model brains keep only the recent turns, in memory, until the brain is cleared or stopped.
 
 ## Deleting it
 

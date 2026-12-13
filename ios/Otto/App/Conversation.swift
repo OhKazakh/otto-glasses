@@ -245,17 +245,20 @@ final class Conversation {
       await say(command == .off ? Lines.cameraOff : Lines.cameraOn, s)
       return
     }
-    if let approval = bridge.approval, let yn = YesNo.parse(text) {
+    dropStaleProposals()
+    switch Confirmation(text, permissionOpen: bridge.approval != nil, writePending: !pending.isEmpty) {
+    case .permission(let yn):
+      guard let approval = bridge.approval else { break }
       cancelPhoto()
       bridge.answer(approval, allow: yn == .yes, via: .voice)
       await say(yn == .yes ? Lines.allowed : Lines.denied, s)
       return
-    }
-    dropStaleProposals()
-    if !pending.isEmpty, let yn = YesNo.parse(text) {
+    case .write(let yn):
       cancelPhoto()
       await decide(yes: yn == .yes)
       return
+    case .none:
+      break
     }
     // Moving on to a new question drops proposals nobody answered.
     if !pending.isEmpty {
@@ -323,6 +326,7 @@ final class Conversation {
       let reply = try await bridge.ask(message)
       stages["upload"] = reply.uploadMs
       stages["brain"] = reply.brainMs
+      await micFree()
       answer = reply.reply.speak
       card = reply.reply.card
       noteSendQuestion(reply.reply)
@@ -330,16 +334,25 @@ final class Conversation {
       await take(reply.reply, s)
     } catch let error as BridgeError {
       outcome = error == .brainOffline ? "brain_offline" : "no_mac"
+      await micFree()
       stages["tts"] = await offline(text, reason: error, s)
     } catch {
       outcome = "error"
       note = "\(error)"
-      phase = .idle
+      if phase == .thinking { phase = .idle }
     }
     let total = StageTimer.ms(clock.now - turnStart) + (sttMs ?? 0)
     turns.insert(TurnMeasurement(id: id, source: s.mode.rawValue, hasImage: image != nil, outcome: outcome,
                                  stages: stages, totalMs: total), at: 0)
     if turns.count > 50 { turns.removeLast() }
+  }
+
+  /// An older answer waits while the wearer is recording the next question, instead of talking
+  /// over it. Capped at a little over the longest question, in case the mic never closes.
+  private func micFree() async {
+    for _ in 0..<400 where phase == .listening {
+      try? await Task.sleep(for: .milliseconds(100))
+    }
   }
 
   // MARK: Actions
@@ -505,7 +518,7 @@ final class Conversation {
   private func readOut(_ approval: Approval) {
     guard phase != .listening else { return }
     let s = settings()
-    let line = Lines.approval(String(approval.description.prefix(200)), s.lang)
+    let line = Lines.approval(String((approval.email ?? approval.description).prefix(200)), s.lang)
     Task { [audio, wake] in
       _ = try? await audio.speak(line, lang: s.lang, mode: s.mode, out: s.out)
       // The turn is still waiting for this answer, so listen for it without the phrase.

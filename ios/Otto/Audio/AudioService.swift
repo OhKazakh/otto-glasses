@@ -433,6 +433,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
     let utterance = AVSpeechUtterance(string: text)
     utterance.voice = Self.bestVoice(locale)
     await withCheckedContinuation { cont in
+      started?.resume() // an earlier line that never started would wait for ever
       started = cont
       synth.speak(utterance)
     }

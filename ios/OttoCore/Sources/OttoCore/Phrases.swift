@@ -50,18 +50,44 @@ public enum PhotoIntent {
 public enum YesNo: Sendable, Equatable {
   case yes, no
 
-  static let yesPhrases = Lang.all(\.yes)
+  /// Longest first, so "pode ser" isn't read as "pode" and a leftover.
+  static let yesPhrases = Lang.all(\.yes).sorted { $0.count > $1.count }
   static let noPhrases = Lang.all(\.no)
+  private static let polite = Lang.all(\.fillers).map(normalize)
 
-  /// Only short answers count, so "no, I meant the other one" isn't taken as a verdict
-  /// but "no" and "yes please" are.
+  /// Only short answers count, so "no, I meant the other one" isn't taken as a verdict.
+  /// A "no" only has to start the answer. A "yes" must be the whole of it, apart from polite
+  /// words, so "okay wait" and "да нет" approve nothing.
   public static func parse(_ text: String) -> YesNo? {
     let t = normalize(text)
     guard !t.isEmpty, t.split(separator: " ").count <= 3 else { return nil }
-    func starts(_ p: String) -> Bool { t == p || t.hasPrefix(p + " ") }
-    // "no" first: "don't" must not read as yes, and nothing here starts with a yes word.
-    if noPhrases.contains(where: starts) { return .no }
-    if yesPhrases.contains(where: starts) { return .yes }
-    return nil
+    if noPhrases.contains(where: { t == $0 || t.hasPrefix($0 + " ") }) { return .no }
+    var rest = t + " "
+    var agreed = false
+    while !rest.isEmpty {
+      if let p = yesPhrases.first(where: { rest.hasPrefix($0 + " ") }) {
+        agreed = true
+        rest.removeFirst(p.count + 1)
+      } else if let p = polite.first(where: { rest.hasPrefix($0 + " ") }) {
+        rest.removeFirst(p.count + 1)
+      } else {
+        return nil
+      }
+    }
+    return agreed ? .yes : nil
+  }
+}
+
+/// What a heard line answers. A permission the brain is waiting on comes before a write the
+/// phone is offering; anything that isn't a clear yes or no is a new question.
+public enum Confirmation: Equatable, Sendable {
+  case permission(YesNo), write(YesNo), none
+
+  public init(_ text: String, permissionOpen: Bool, writePending: Bool) {
+    guard let answer = YesNo.parse(text), permissionOpen || writePending else {
+      self = .none
+      return
+    }
+    self = permissionOpen ? .permission(answer) : .write(answer)
   }
 }

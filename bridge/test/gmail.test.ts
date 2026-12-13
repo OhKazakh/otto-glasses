@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { bodyText, buildRaw, cleanHeader, decodeBase64Url, summary, validAddresses, type GmailMessage } from '../src/gmail/mail'
+import { bodyText, buildRaw, cleanHeader, decodeBase64Url, draftMismatch, htmlToText, summary, validAddresses, type GmailMessage } from '../src/gmail/mail'
 
 const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64url')
 
@@ -54,4 +54,20 @@ describe('drafts', () => {
     const body = raw.split('\r\n\r\n')[1]!
     expect(Buffer.from(body, 'base64').toString('utf8')).toBe('Тест 테스트')
   })
+})
+
+test('a draft is sent only if it is exactly what the wearer is shown', () => {
+  const draft = (to: string, subject: string, extra: { name: string; value: string }[] = []) => ({
+    headers: [{ name: 'To', value: to }, { name: 'Subject', value: subject }, ...extra],
+  })
+  expect(draftMismatch(draft('a@b.com', 'Lunch'), 'a@b.com', 'Lunch')).toBeNull()
+  const encoded = `=?UTF-8?B?${Buffer.from('Обед').toString('base64')}?=`
+  expect(draftMismatch(draft('a@b.com', encoded), 'a@b.com', 'Обед')).toBeNull()
+  expect(draftMismatch(draft('evil@x.com', 'Lunch'), 'a@b.com', 'Lunch')).toContain('recipient')
+  expect(draftMismatch(draft('a@b.com', 'Other'), 'a@b.com', 'Lunch')).toContain('subject')
+  expect(draftMismatch(draft('a@b.com', 'Lunch', [{ name: 'Bcc', value: 'evil@x.com' }]), 'a@b.com', 'Lunch')).toContain('Bcc')
+})
+
+test('HTML entities are decoded once', () => {
+  expect(htmlToText('&amp;lt;b&amp;gt;')).toBe('&lt;b&gt;')
 })

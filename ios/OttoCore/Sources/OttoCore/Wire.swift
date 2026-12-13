@@ -86,22 +86,15 @@ public struct AskMessage: Encodable, Sendable {
   public let image: WireImage?
   public let context: WireContext
   public let timings: [String: Int]?
-  public let queueIfOffline: Bool
-
-  enum CodingKeys: String, CodingKey {
-    case type, id, text, lang, image, context, timings
-    case queueIfOffline = "queue_if_offline"
-  }
 
   public init(id: String = Wire.newId(), text: String, lang: Lang, image: WireImage? = nil,
-              context: WireContext, timings: [String: Int]? = nil, queueIfOffline: Bool = false) {
+              context: WireContext, timings: [String: Int]? = nil) {
     self.id = id
     self.text = String(text.prefix(4000))
     self.lang = lang.rawValue
     self.image = image
     self.context = context
     self.timings = timings
-    self.queueIfOffline = queueIfOffline
   }
 }
 
@@ -193,6 +186,19 @@ public struct Approval: Decodable, Sendable, Equatable {
     case description
     case inputPreview = "input_preview"
   }
+
+  /// An email's recipient and subject, from the call's own arguments.
+  public var email: String? {
+    guard let preview = inputPreview,
+          let args = try? JSONDecoder().decode([String: JSONValue].self, from: Data(preview.utf8)),
+          let to = args["to"]?.string, let subject = args["subject"]?.string else { return nil }
+    return "\(to): \(subject)"
+  }
+
+  /// For the screen: what the call would do, not only the tool's description.
+  public var detail: String {
+    email ?? [description, inputPreview ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
+  }
 }
 
 /// What Otto keeps on the Mac: counts and sizes, never contents.
@@ -228,7 +234,7 @@ public struct StorageRequest: Encodable, Sendable {
 public enum Inbound: Sendable, Equatable {
   case helloOK(brainUp: Bool)
   case brain(up: Bool)
-  case ack(id: String, queued: Bool)
+  case ack(id: String)
   case reply(Reply)
   case approval(Approval)
   case approvalClosed(requestId: String)
@@ -240,7 +246,7 @@ public enum Inbound: Sendable, Equatable {
   private struct Head: Decodable { let type: String }
   private struct HelloOK: Decodable { let brain: String }
   private struct Brain: Decodable { let state: String }
-  private struct Ack: Decodable { let id: String; let queued: Bool? }
+  private struct Ack: Decodable { let id: String }
   private struct Closed: Decodable { let request_id: String }
   private struct Err: Decodable { let id: String?; let code: String; let message: String }
 
@@ -252,8 +258,7 @@ public enum Inbound: Sendable, Equatable {
     case "hello_ok": return .helloOK(brainUp: try d.decode(HelloOK.self, from: data).brain == "up")
     case "brain": return .brain(up: try d.decode(Brain.self, from: data).state == "up")
     case "ack":
-      let a = try d.decode(Ack.self, from: data)
-      return .ack(id: a.id, queued: a.queued ?? false)
+      return .ack(id: try d.decode(Ack.self, from: data).id)
     case "reply": return .reply(try d.decode(Reply.self, from: data))
     case "approval": return .approval(try d.decode(Approval.self, from: data))
     case "approval_closed": return .approvalClosed(requestId: try d.decode(Closed.self, from: data).request_id)

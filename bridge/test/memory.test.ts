@@ -89,3 +89,10 @@ describe('MemoryStore', () => {
     expect(readdirSync(dir)).toEqual(['README.md'])
   })
 })
+
+test("a note's own UTC offset decides when it expires", () => {
+  const at = Date.parse('2026-12-06T14:00:00+09:00')
+  const line = '- 2026-12-06 14:00+09:00 | keys on the shelf'
+  expect(pruneVisualNotes(line, at + 23 * 3600_000).removed).toBe(0)
+  expect(pruneVisualNotes(line, at + 25 * 3600_000).removed).toBe(1)
+})

@@ -77,3 +77,22 @@ import Testing
     #expect(s == #"{"action_index":2,"detail":"no access","id":"a1","ok":false,"type":"action_result"}"#)
   }
 }
+
+@Test func emailApprovalShowsWhoAndWhat() {
+  let approval = { (preview: String?) in
+    Approval(requestId: "abcde", toolName: "gmail_send_draft", description: "Send a draft", inputPreview: preview)
+  }
+  let whole = approval(#"{"draft_id":"r-1","to":"anna@example.com","subject":"Lunch"}"#)
+  #expect(whole.email == "anna@example.com: Lunch")
+  #expect(whole.detail == "anna@example.com: Lunch")
+  // Cut off by Claude Code: show what there is.
+  let cut = approval(#"{"draft_id":"r-1","to":"anna@exa"#)
+  #expect(cut.email == nil)
+  #expect(cut.detail.contains("anna@exa"))
+  #expect(approval(nil).detail == "Send a draft")
+}
+
+@Test func aHugeNumberFromTheBrainDoesNotCrash() throws {
+  let action = ReplyAction(type: "map.open", params: ["query": .number(1e300)])
+  #expect(try PhoneAction.parse(action) == .map(query: "1e+300"))
+}

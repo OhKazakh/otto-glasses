@@ -18,7 +18,8 @@ public enum JSONValue: Decodable, Sendable, Equatable {
   var string: String? {
     switch self {
     case .string(let s): let t = s.trimmingCharacters(in: .whitespacesAndNewlines); return t.isEmpty ? nil : t
-    case .number(let n): return n == n.rounded() ? String(Int(n)) : String(n)
+    // Int() traps on a huge number, so only convert what fits exactly.
+    case .number(let n): return n == n.rounded() && abs(n) < 1e15 ? String(Int(n)) : String(n)
     default: return nil
     }
   }

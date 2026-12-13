@@ -262,14 +262,6 @@ final class AppModel {
     }
   }
 
-  /// Voice path for later phases; works on any recognized utterance.
-  @discardableResult
-  func handleCameraCommand(_ utterance: String) -> Bool {
-    guard let cmd = CameraCommandParser.parse(utterance) else { return false }
-    setCamera(off: cmd == .off)
-    return true
-  }
-
   // MARK: Photo
 
   func takePhoto() async {
@@ -330,7 +322,7 @@ final class AppModel {
 
   func clearMeasurements() { measurements = [] }
 
-  /// CSV of the photo timings, for pasting into docs/latency.md.
+  /// CSV of the photo timings, for sharing from the debug screen.
   var measurementsCSV: String {
     let stageNames = ["session", "camera_start", "stream_start", "exposure", "capture", "shrink", "retries", "raw_kb"]
     var rows = ["source,path,warm,total_ms," + stageNames.joined(separator: ",") + ",bytes,width,height"]

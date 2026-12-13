@@ -199,7 +199,7 @@ Pick the language in the app's settings. The first time, iOS may need its on-dev
 
 The phrases for the newer languages haven't been tested by voice. Corrections are welcome.
 
-Everything per-language is in [Languages.swift](ios/OttoCore/Sources/OttoCore/Languages.swift): the wake phrase, the words that trigger a photo or the calendar, yes and no, and what Otto says. Add a case and its phrases there, then add the code to `bridge/src/shared/protocol.ts`, `bridge/src/channel/shim.ts` and `bridge/src/gateway/page.html`. The natural voice covers [31 languages](https://huggingface.co/Supertone/supertonic-3); others fall back to Apple's voice.
+Everything per-language is in [Languages.swift](ios/OttoCore/Sources/OttoCore/Languages.swift): the wake phrase, the words that trigger a photo or the calendar, yes and no, and what Otto says. Add a case and its phrases there, then add the code to `bridge/src/shared/protocol.ts` and `bridge/src/gateway/page.html`. The natural voice covers [31 languages](https://huggingface.co/Supertone/supertonic-3); others fall back to Apple's voice.
 
 ## Make it yours
 

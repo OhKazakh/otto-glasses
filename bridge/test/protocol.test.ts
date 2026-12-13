@@ -8,7 +8,6 @@ describe('phone messages', () => {
     const r = PhoneMessage.safeParse(ask('a1'))
     expect(r.success).toBe(true)
     if (r.success && r.data.type === 'ask') {
-      expect(r.data.queue_if_offline).toBe(false)
       expect(r.data.context.mode).toBe('normal')
     }
   })

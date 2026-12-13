@@ -22,8 +22,10 @@ const HELLO_TIMEOUT_MS = 5_000
 const MAX_FRAME = 4 * 1024 * 1024
 const PAGE = readFileSync(join(import.meta.dir, 'page.html'), 'utf8')
 
-export function tailscaleIPv4(): string | null {
-  for (const list of Object.values(networkInterfaces())) {
+export function tailscaleIPv4(interfaces = networkInterfaces()): string | null {
+  for (const [name, list] of Object.entries(interfaces)) {
+    // Tailscale's interface is a utun. Some ISPs and hotspots hand out the same 100.64/10 range.
+    if (!name.startsWith('utun')) continue
     for (const a of list ?? []) {
       if (a.family !== 'IPv4' || a.internal) continue
       const [p0, p1] = a.address.split('.').map(Number)
@@ -65,8 +67,7 @@ export function startGateway(
     token: cfg.token,
     shimSecret: cfg.shimSecret,
     inbox,
-    queueMax: cfg.queueMax,
-    queueTtlMs: cfg.queueTtlMs,
+    answerTtlMs: cfg.answerTtlMs,
     info,
     storage: {
       ttlHours: VISUAL_TTL_MS / 3600_000,
@@ -178,7 +179,6 @@ export function startGateway(
           ok: true,
           brain: hub.brainUp ? 'up' : 'down',
           phones: hub.phoneCount,
-          queued: hub.queuedCount,
           tailnet: tailnetHostname,
         })
       }

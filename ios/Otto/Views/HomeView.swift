@@ -176,7 +176,7 @@ struct HomeView: View {
   private var controls: some View {
     VStack(spacing: 12) {
       if let approval = bridge.approval {
-        ConfirmCard(title: "Otto wants to use \(approval.toolName)", detail: approval.description,
+        ConfirmCard(title: "Otto wants to use \(approval.toolName)", detail: approval.detail,
                     yes: "Allow", no: "Deny",
                     onYes: { bridge.answer(approval, allow: true, via: .tap) },
                     onNo: { bridge.answer(approval, allow: false, via: .tap) })

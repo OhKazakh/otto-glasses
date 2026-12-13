@@ -1,11 +1,11 @@
 {
-  "defaultMode": "default",
   "cleanupPeriodDays": 2,
   "disableClaudeAiConnectors": true,
   "enabledMcpjsonServers": [
     "otto"
   ],
   "permissions": {
+    "defaultMode": "default",
     "allow": [
       "mcp__otto__reply",
       "Read(~/.otto/inbox/**)",

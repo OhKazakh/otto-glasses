@@ -21,7 +21,6 @@ import Testing
     let ask = AskMessage(id: "a1", text: "what is this?", lang: .en, context: ctx, timings: ["stt": 400])
     let j = try json(Wire.encode(ask))
     #expect(j["type"] as? String == "ask")
-    #expect(j["queue_if_offline"] as? Bool == false)
     #expect(j["image"] == nil)
     let c = try #require(j["context"] as? [String: Any])
     #expect(c["time"] as? String == "1970-01-01T09:00:00+09:00")
@@ -53,7 +52,7 @@ import Testing
   @Test func decodesEveryInboundType() throws {
     #expect(try Inbound.decode(#"{"type":"hello_ok","protocol":1,"brain":"up"}"#) == .helloOK(brainUp: true))
     #expect(try Inbound.decode(#"{"type":"brain","state":"down"}"#) == .brain(up: false))
-    #expect(try Inbound.decode(#"{"type":"ack","id":"a1","received_at":1,"queued":false}"#) == .ack(id: "a1", queued: false))
+    #expect(try Inbound.decode(#"{"type":"ack","id":"a1","received_at":1}"#) == .ack(id: "a1"))
     #expect(try Inbound.decode(#"{"type":"reply","id":"a1","speak":"Hi","lang":"ru","actions":[{"type":"timer.start","params":{"s":5},"confirm":false}]}"#)
       == .reply(Reply(id: "a1", speak: "Hi", lang: .ru, actions: [ReplyAction(type: "timer.start", params: ["s": .number(5)], confirm: false)])))
     let approval = try Inbound.decode(#"{"type":"approval","request_id":"abcde","tool_name":"Write","description":"Write a file","input_preview":"{}"}"#)
@@ -103,6 +102,13 @@ import Testing
   @Test func yesNo() {
     #expect(YesNo.parse("Yes") == .yes)
     #expect(YesNo.parse("yeah, go ahead") == .yes)
+    #expect(YesNo.parse("yes please") == .yes)
+    #expect(YesNo.parse("yes, send it") == .yes)
+    #expect(YesNo.parse("pode ser") == .yes)
+    // Starting with a yes word isn't a yes.
+    for heard in ["okay wait", "ok not now", "sure, not yet", "okay cancel that", "да нет"] {
+      #expect(YesNo.parse(heard) != .yes, "\(heard)")
+    }
     #expect(YesNo.parse("No.") == .no)
     #expect(YesNo.parse("don't") == .no)
     #expect(YesNo.parse("Да") == .yes)
@@ -112,6 +118,11 @@ import Testing
     #expect(YesNo.parse("no I meant the other one please") == nil)
     #expect(YesNo.parse("what is this") == nil)
     #expect(YesNo.parse("") == nil)
+    #expect(Confirmation("yes", permissionOpen: true, writePending: true) == .permission(.yes))
+    #expect(Confirmation("yes", permissionOpen: false, writePending: true) == .write(.yes))
+    #expect(Confirmation("no", permissionOpen: false, writePending: true) == .write(.no))
+    #expect(Confirmation("yes", permissionOpen: false, writePending: false) == .none)
+    #expect(Confirmation("okay wait", permissionOpen: true, writePending: true) == .none)
   }
 }
 

@@ -34,5 +34,6 @@ const agent = startAgent({
 })
 
 createInterface({ input: process.stdin }).on('line', (line) => {
-  if (line.trim() === '/clear') agent.clear()
+  // daily-clear.sh presses Escape first, which lands at the start of the line here.
+  if (line.replaceAll('\x1b', '').trim() === '/clear') agent.clear()
 })

@@ -19,7 +19,7 @@ JSON text frames. Every message has `type`. Max frame 4 MB.
 | type | fields |
 |---|---|
 | `hello` | `token`, `device`, `appVersion?`, `protocol?` (default 1) |
-| `ask` | `id` (`[A-Za-z0-9_-]{1,64}`, unique), `text` (1–4000), `lang` (`en`\|`ru`\|`ko`\|`es`\|`fr`\|`de`\|`pt`\|`it`\|`ja`), `image?`, `context`, `timings?`, `queue_if_offline?` (default false) |
+| `ask` | `id` (`[A-Za-z0-9_-]{1,64}`, unique), `text` (1–4000), `lang` (`en`\|`ru`\|`ko`\|`es`\|`fr`\|`de`\|`pt`\|`it`\|`ja`), `image?`, `context`, `timings?` |
 | `verdict` | `request_id` (5 letters a–z without l), `behavior` (`allow`\|`deny`), `via` (`voice`\|`nod`\|`tap`) |
 | `action_result` | `id`, `action_index`, `ok`, `detail?` |
 | `ping` | |
@@ -36,14 +36,14 @@ JSON text frames. Every message has `type`. Max frame 4 MB.
 |---|---|---|
 | `hello_ok` | `protocol`, `brain` (`up`\|`down`) | after a good `hello` |
 | `brain` | `state` | brain connects or drops |
-| `ack` | `id`, `received_at`, `queued` | every accepted `ask` |
+| `ack` | `id`, `received_at` | every accepted `ask` |
 | `reply` | `id`, `speak`, `lang`, `card?`, `actions?` | the brain answered |
 | `approval` | `request_id`, `tool_name`, `description`, `input_preview` | Claude Code needs a yes/no |
 | `approval_closed` | `request_id` | answered elsewhere, expired, or brain gone |
 | `error` | `id?`, `code`, `message` | see below |
 | `pong` | | reply to `ping` |
 
-Error codes: `bad_message`, `unauthorized`, `brain_offline`, `duplicate_id`, `bad_image`, `unknown_request`, `queue_full`, `expired`.
+Error codes: `bad_message`, `unauthorized`, `brain_offline`, `duplicate_id`, `bad_image`, `unknown_request`, `expired` (no answer from the brain in 15 minutes).
 
 `actions[]`: `{ type, params, confirm }`. Params per type:
 
@@ -59,10 +59,9 @@ Error codes: `bad_message`, `unauthorized`, `brain_offline`, `duplicate_id`, `ba
 Dates are ISO 8601; without an offset they're read in the phone's time zone. The phone reads back every reminder, calendar event and contact with the actual values, and waits for a voice or tapped yes, whatever `confirm` says. Proposals nobody answers expire after 2 minutes or when the next question goes out. A malformed action is skipped and reported; the rest of the reply still runs. The phone reports each outcome with `action_result`.
 
 ## Brain offline
-- Default: `error brain_offline` right away, so the phone can use its on-device fallback.
-- With `queue_if_offline: true`: queued (max 20, 15 min), delivered in order when the brain connects; `error expired` if it never does.
+- `error brain_offline` right away, so the phone can use its on-device fallback. Nothing is queued.
 - If the brain drops after receiving a question: `error brain_offline` for that id.
-- A reply produced while no phone is connected is held for 10 minutes and delivered on the next `hello`.
+- A reply goes only to the connection that asked. If that phone has disconnected it is dropped, and the brain is told it wasn't delivered.
 
 ## What the brain sees
 An `ask` becomes one channel event:
@@ -85,4 +84,4 @@ Written to `~/.otto/inbox/<id>.jpg` (mode 600), deleted when the reply is delive
 Claude Code → shim `notifications/claude/channel/permission_request` → gateway `approval` → phone speaks it → phone `verdict` → shim `notifications/claude/channel/permission`. The gateway forwards a verdict only for an open `request_id`, at most once. The terminal prompt stays live; whichever answer comes first wins.
 
 ## Latency log
-`~/.otto/logs/latency.jsonl`, one line per delivered reply: `id`, `source`, `has_image`, phone `timings`, `received_at`, `to_brain_ms` (queue wait), `brain_ms` (event to reply), `delivered`. No question or answer text.
+`~/.otto/logs/latency.jsonl`, one line per delivered reply: `id`, `source`, `has_image`, phone `timings`, `received_at`, `brain_ms` (event to reply), `delivered`. No question or answer text.

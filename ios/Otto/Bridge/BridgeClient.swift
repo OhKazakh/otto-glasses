@@ -170,7 +170,7 @@ final class BridgeClient {
       brainUp = up
     case .brain(let up):
       brainUp = up
-    case .ack(let id, _):
+    case .ack(let id):
       pending[id]?.ackAt = clock.now
     case .reply(let reply):
       guard let p = pending.removeValue(forKey: reply.id) else { return nil }
@@ -203,7 +203,8 @@ final class BridgeClient {
 
   // MARK: Asking
 
-  func ask(_ message: AskMessage, timeout: Duration = .seconds(30)) async throws -> Answer {
+  /// The Mac gives other brains 90 s, and a permission waits for the wearer inside this time too.
+  func ask(_ message: AskMessage, timeout: Duration = .seconds(100)) async throws -> Answer {
     guard hasToken else { throw BridgeError.notPaired }
     guard link == .connected, let ws = socket else { throw BridgeError.notConnected }
     let text = try Wire.encode(message)

@@ -125,3 +125,9 @@ test('tailscale detection returns a CGNAT address or null', () => {
   if (ip) expect(ip).toMatch(/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./)
   else expect(ip).toBeNull()
 })
+
+test('only a utun interface counts as Tailscale', () => {
+  const address = (ip: string) => [{ family: 'IPv4', internal: false, address: ip }] as any
+  expect(tailscaleIPv4({ en0: address('100.72.0.9') })).toBeNull()
+  expect(tailscaleIPv4({ en0: address('100.72.0.9'), utun4: address('100.101.1.2') })).toBe('100.101.1.2')
+})

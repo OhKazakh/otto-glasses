@@ -18,7 +18,7 @@ function setup() {
   logs = []
   n = 0
   inbox = new Inbox(join(tempState(), 'inbox'), 60_000)
-  hub = new Hub({ token: TOKEN, shimSecret: SHIM_SECRET, inbox, queueMax: 2, queueTtlMs: 60_000, now: () => clock, log: (r) => logs.push(r) })
+  hub = new Hub({ token: TOKEN, shimSecret: SHIM_SECRET, inbox, answerTtlMs: 60_000, now: () => clock, log: (r) => logs.push(r) })
 }
 function phone() {
   const p = new FakePeer(`p${++n}`)
@@ -99,7 +99,7 @@ describe('ask and reply', () => {
     const p = phone()
     const other = phone()
     hub.onPhoneMessage(p, j(ask('a1', { timings: { stt: 300 } })))
-    expect(p.last()).toMatchObject({ type: 'ack', id: 'a1', queued: false })
+    expect(p.last()).toMatchObject({ type: 'ack', id: 'a1' })
     const ev = s.last('event')
     expect(ev.meta).toEqual({ id: 'a1', lang: 'en', device: 'glasses' })
     expect(ev.content).toStartWith('what is this?\n[')
@@ -109,7 +109,7 @@ describe('ask and reply', () => {
     expect(p.last()).toEqual({ type: 'reply', id: 'a1', speak: 'A cat.', lang: 'en', card: 'Cat' })
     expect(other.of('reply')).toHaveLength(0)
     expect(s.last()).toEqual({ type: 'reply_ack', id: 'a1', delivered: true })
-    expect(logs[0]).toMatchObject({ id: 'a1', brain_ms: 2500, to_brain_ms: 0, delivered: true, has_image: false, phone: { stt: 300 } })
+    expect(logs[0]).toMatchObject({ id: 'a1', brain_ms: 2500, delivered: true, has_image: false, phone: { stt: 300 } })
   })
 
   test('a photo is written to the inbox, passed as file_path, and deleted after the reply', () => {
@@ -150,48 +150,37 @@ describe('ask and reply', () => {
     expect(s.last().error).toContain('already answered')
   })
 
-  test('a reply whose phone left is held and delivered when a phone reconnects', () => {
+  test('a reply whose phone left is dropped, and the brain is told', () => {
     const s = shim()
     const p = phone()
     hub.onPhoneMessage(p, j(ask('a1')))
     hub.onPhoneClose(p)
+    const p2 = phone()
     hub.onShimMessage(s, j({ type: 'reply', id: 'a1', speak: 'Later.', lang: 'en' }))
     expect(s.last()).toEqual({ type: 'reply_ack', id: 'a1', delivered: false })
-    const p2 = phone()
-    expect(p2.of('reply')[0]).toMatchObject({ id: 'a1', speak: 'Later.' })
+    expect(p2.of('reply')).toHaveLength(0)
+  })
+
+  test('a question the brain never answers expires, so it stops counting as busy', () => {
+    shim()
+    const p = phone()
+    hub.onPhoneMessage(p, j(ask('a1')))
+    clock += 59_000
+    hub.tick()
+    expect(hub.busy).toBe(true)
+    clock += 2000
+    hub.tick()
+    expect(hub.busy).toBe(false)
+    expect(p.last()).toMatchObject({ type: 'error', id: 'a1', code: 'expired' })
   })
 })
 
 describe('brain offline', () => {
-  test('without queueing the phone gets brain_offline immediately and the photo is dropped', () => {
+  test('the phone gets brain_offline immediately and the photo is dropped', () => {
     const p = phone()
     hub.onPhoneMessage(p, j(ask('a1', { image: { mime: 'image/jpeg', data: JPEG_B64, w: 1, h: 1 } })))
     expect(p.last()).toMatchObject({ type: 'error', id: 'a1', code: 'brain_offline' })
     expect(existsSync(join(inbox.dir, 'a1.jpg'))).toBe(false)
-  })
-
-  test('queued asks are delivered in order when the brain connects', () => {
-    const p = phone()
-    hub.onPhoneMessage(p, j(ask('a1', { queue_if_offline: true })))
-    hub.onPhoneMessage(p, j(ask('a2', { queue_if_offline: true })))
-    expect(p.of('ack').map((a) => a.queued)).toEqual([true, true])
-    hub.onPhoneMessage(p, j(ask('a3', { queue_if_offline: true })))
-    expect(p.last()).toMatchObject({ code: 'queue_full', id: 'a3' })
-    clock += 5000
-    const s = shim()
-    expect(s.of('event').map((e) => e.id)).toEqual(['a1', 'a2'])
-    hub.onShimMessage(s, j({ type: 'reply', id: 'a1', speak: 'ok', lang: 'en' }))
-    expect(logs[0]?.to_brain_ms).toBe(5000)
-  })
-
-  test('queued asks expire', () => {
-    const p = phone()
-    hub.onPhoneMessage(p, j(ask('a1', { queue_if_offline: true })))
-    clock += 61_000
-    hub.tick()
-    expect(p.last()).toMatchObject({ type: 'error', id: 'a1', code: 'expired' })
-    const s = shim()
-    expect(s.of('event')).toHaveLength(0)
   })
 
   test('if the brain drops mid-question the phone is told, and the photo is removed', () => {

@@ -3,7 +3,7 @@ import OttoCore
 import Observation
 @preconcurrency import Speech
 
-/// On-device speech to text (en, ru, ko). Audio comes from AudioService's tap and
+/// On-device speech to text. Audio comes from AudioService's tap and
 /// never leaves the phone; nothing is stored.
 @Observable
 @MainActor

@@ -8,6 +8,7 @@ import { ENV_PATH, parseEnvFile } from '../shared/config'
 export const SCOPES = ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.compose']
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me'
+const TIMEOUT_MS = 20_000
 
 export interface GmailSettings {
   clientId: string
@@ -61,6 +62,7 @@ export class Gmail {
     if (this.token.account !== this.s.account) throw new Error('The Gmail token is for a different account than GMAIL_ACCOUNT.')
     if (Date.now() < this.token.expires_at - 60_000) return this.token.access_token
     const res = await fetch(TOKEN_URL, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -78,6 +80,7 @@ export class Gmail {
 
   async call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const res = await fetch(`${API}${path}`, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       ...init,
       headers: { Authorization: `Bearer ${await this.accessToken()}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
     })
@@ -106,6 +109,7 @@ export function authUrl(s: GmailSettings, redirect: string, challenge: string, s
 
 export async function exchangeCode(s: GmailSettings, code: string, redirect: string, verifier: string) {
   const res = await fetch(TOKEN_URL, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
