@@ -2,7 +2,7 @@
 
 A voice assistant for Ray-Ban Meta Gen 2 glasses that you build and run yourself. The iPhone app listens and speaks, and a Claude Code session on your own Mac does the thinking ([or OpenAI's Codex CLI](#another-model-as-the-brain)). There is no hosted service and no API key.
 
-This is a hobby project built on two previews (Meta's Device Access Toolkit and Claude Code channels), so expect rough edges. It is an independent project, not affiliated with, endorsed or sponsored by Meta Platforms, EssilorLuxottica, Anthropic, OpenAI, Spotify or Google. Ray-Ban is a trademark of Luxottica; Meta, Claude, ChatGPT, Codex, Spotify and Gmail are trademarks of their owners and are used here only to say what Otto works with.
+This is a hobby project built on two previews (Meta's Device Access Toolkit and Claude Code channels), so expect rough edges. **It is for your own personal testing, not a released product:** some of Meta's toolkit features are experimental and may not be shipped in a production app without Meta's permission. It is an independent project, not affiliated with, endorsed or sponsored by Meta Platforms, EssilorLuxottica, Anthropic, OpenAI, Spotify or Google. Ray-Ban is a trademark of Luxottica; Meta, Claude, ChatGPT, Codex, Spotify and Gmail are trademarks of their owners and are used here only to say what Otto works with.
 
 ```
 glasses ──Bluetooth── iPhone app ──Tailscale── gateway on your Mac ── Claude Code session
@@ -114,7 +114,7 @@ In the app's settings:
 ### Optional extras
 
 - **Gmail:** [docs/email.md](docs/email.md). Off by default.
-- **Spotify:** needs Premium and your own app at developer.spotify.com with the redirect URI `ottomusic://spotify`. Paste its client ID in the app.
+- **Spotify:** needs Premium and your own app at developer.spotify.com with the redirect URI `ottomusic://spotify`. Paste its client ID in the app. Read [Spotify's Developer Policy](https://developer.spotify.com/policy) first: it restricts letting people control Spotify by voice, and following it is your responsibility.
 
 ## Another model as the brain
 
@@ -188,8 +188,11 @@ Otto is an experiment, not a safety or medical tool. Answers come from an AI rea
 - Don't use it while driving, cycling or doing anything that needs your full attention.
 - You are responsible for what it sends, adds or deletes on your behalf (email, calendar, reminders, contacts). Check the read-back before you say yes.
 - Wearing a camera and an always-listening microphone around other people is regulated differently in different places. Ask before photographing people, and switch it off where recording isn't allowed.
+- Don't record anyone secretly, cover or disable the capture light, or use this to identify people by face or voice. Meta's [Acceptable Use Policy](https://wearables.developer.meta.com/acceptable-use-policy) forbids it.
 
 ## Privacy
+
+The full policy is in [PRIVACY.md](PRIVACY.md).
 
 - Your questions, photos, calendar entries for schedule questions and saved notes are processed by Claude on your account. With `OTTO_BRAIN=codex` they go to OpenAI instead, under your ChatGPT plan's data settings, and each new thread gets all your memory files, not only the one a question needs.
 - Speech is turned into text on the iPhone. Audio is not sent to your Mac.
