@@ -1,0 +1,32 @@
+{
+  "defaultMode": "default",
+  "cleanupPeriodDays": 2,
+  "disableClaudeAiConnectors": true,
+  "enabledMcpjsonServers": [
+    "otto"
+  ],
+  "permissions": {
+    "allow": [
+      "mcp__otto__reply",
+      "Read(~/.otto/inbox/**)",
+      "Read(./memory/**)",
+      "Edit(./memory/**)",
+      "Write(./memory/**)",
+      "Glob(./memory/**)",
+      "Grep(./memory/**)",
+      "WebSearch",
+      "mcp__gmail__gmail_search",
+      "mcp__gmail__gmail_read",
+      "mcp__gmail__gmail_draft"
+    ],
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.claude/**)",
+      "Read(./.env)",
+      "Read(~/Library/Keychains/**)"
+    ],
+    "ask": [
+      "mcp__gmail__gmail_send_draft"
+    ]
+  }
+}

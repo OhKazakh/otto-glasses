@@ -1,0 +1,89 @@
+name: Otto
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+# Team ID and bundle ID: see Local.xcconfig.example.
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+settings:
+  base:
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  MWDAT:
+    url: https://github.com/meta/meta-wearables-dat-ios
+    exactVersion: 1.1.0
+  OttoCore:
+    path: OttoCore
+  OttoVoice:
+    path: OttoVoice
+targets:
+  Otto:
+    type: application
+    platform: iOS
+    sources:
+      - path: Otto
+      - path: Shared
+      # Fetched by scripts/setup-voice.sh.
+      - path: OttoVoice/Vendor/supertonic
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(OTTO_BUNDLE_ID)
+        INFOPLIST_FILE: Otto/Resources/Info.plist
+        # Free Personal Team can't sign Hotspot/Wi-Fi Info. With the paid account set
+        # CODE_SIGN_ENTITLEMENTS = Otto/Resources/Otto-Paid.entitlements to enable streaming.
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_PREVIEWS: YES
+    dependencies:
+      - package: MWDAT
+        product: MWDATCore
+      - package: MWDAT
+        product: MWDATCamera
+      - package: MWDAT
+        product: MWDATInputs
+      - package: MWDAT
+        product: MWDATMotion
+      - package: MWDAT
+        product: MWDATMockDevice
+      - package: OttoCore
+        product: OttoCore
+      - package: OttoVoice
+        product: OttoVoice
+      - target: OttoWidgets
+  OttoWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: OttoWidgets
+      - path: Shared
+    info:
+      path: OttoWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Otto
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(OTTO_BUNDLE_ID).widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+schemes:
+  Otto:
+    build:
+      targets:
+        Otto: all
+    run:
+      config: Debug
+    test:
+      config: Debug

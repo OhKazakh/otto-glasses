@@ -1,0 +1,6 @@
+// Defaults only. Put your own values in Local.xcconfig (copy Local.xcconfig.example), which is git-ignored.
+DEVELOPMENT_TEAM =
+OTTO_BUNDLE_ID = com.example.otto
+// "0" works with Developer Mode in the Meta AI app.
+META_APP_ID = 0
+#include? "Local.xcconfig"

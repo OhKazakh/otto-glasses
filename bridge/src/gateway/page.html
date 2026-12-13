@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otto test page</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1c1a; --muted: #6d6a64; --line: #e3e0da;
+    --accent: #2f5d50; --accent-ink: #ffffff; --warn: #8a4b12; --warn-bg: #fbefe1; --bad: #9b2c2c; --good: #2f6b3a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151514; --panel: #1e1e1c; --ink: #ecebe7; --muted: #9a978f; --line: #2e2d2a;
+            --accent: #7fb8a4; --accent-ink: #10201b; --warn: #f0b47a; --warn-bg: #2d2114; --bad: #f19a9a; --good: #8fcf9a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  .pills { display: flex; gap: 8px; margin-left: auto; }
+  .pill { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .pill.on { color: var(--good); border-color: currentColor; }
+  .pill.off { color: var(--bad); border-color: currentColor; }
+  #log { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-height: 240px; max-height: 60vh; overflow-y: auto; }
+  .msg { padding: 8px 10px; border-radius: 10px; margin: 6px 0; max-width: 90%; white-space: pre-wrap; word-wrap: break-word; }
+  .me { background: var(--accent); color: var(--accent-ink); margin-left: auto; }
+  .otto { background: var(--bg); border: 1px solid var(--line); }
+  .sys { color: var(--muted); font-size: 13px; text-align: center; max-width: none; }
+  .meta { display: block; font-size: 12px; opacity: 0.75; margin-top: 4px; }
+  .thumb { display: block; max-width: 180px; border-radius: 6px; margin-top: 6px; }
+  .approval { background: var(--warn-bg); color: var(--warn); border: 1px solid currentColor; border-radius: 10px; padding: 10px; margin: 8px 0; }
+  .approval pre { white-space: pre-wrap; font-size: 12px; max-height: 160px; overflow: auto; margin: 6px 0; color: var(--ink); }
+  .approval .row { display: flex; gap: 8px; }
+  form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; }
+  textarea { grid-column: 1 / -1; width: 100%; min-height: 64px; resize: vertical; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; }
+  .opts { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  select, input[type=file] { font: inherit; font-size: 13px; color: var(--ink); }
+  select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
+  button { font: inherit; border: 0; border-radius: 8px; padding: 8px 16px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  @media (max-width: 520px) { form { grid-template-columns: 1fr; } .pills { margin-left: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Otto test page</h1>
+    <div class="pills"><span id="conn" class="pill">gateway…</span><span id="brain" class="pill">brain…</span></div>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <form id="f">
+    <textarea id="text" placeholder="Ask Otto something. Enter sends, Shift+Enter for a new line." autofocus></textarea>
+    <div class="opts">
+      <label>Language <select id="lang"><option>en</option><option>ru</option><option>ko</option><option>es</option><option>fr</option><option>de</option><option>pt</option><option>it</option><option>ja</option></select></label>
+      <label>Photo <input id="img" type="file" accept="image/*"></label>
+      <label><input id="queue" type="checkbox"> queue if brain is offline</label>
+    </div>
+    <button id="send" type="submit">Send</button>
+  </form>
+</main>
+<script>
+const TOKEN = '__OTTO_TOKEN__'
+const $ = (id) => document.getElementById(id)
+const log = $('log')
+const sent = new Map() // id -> t0
+let ws, retry = 0
+
+function add(cls, text, metaText, imgUrl) {
+  const d = document.createElement('div')
+  d.className = 'msg ' + cls
+  d.textContent = text
+  if (imgUrl) { const i = document.createElement('img'); i.src = imgUrl; i.className = 'thumb'; d.appendChild(i) }
+  if (metaText) { const m = document.createElement('span'); m.className = 'meta'; m.textContent = metaText; d.appendChild(m) }
+  log.appendChild(d); log.scrollTop = log.scrollHeight
+  return d
+}
+function pill(el, on, label) { el.textContent = label; el.className = 'pill ' + (on ? 'on' : 'off') }
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`)
+  ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ type: 'hello', token: TOKEN, device: 'test-page' })) }
+  ws.onclose = () => {
+    pill($('conn'), false, 'gateway offline'); pill($('brain'), false, 'brain ?')
+    setTimeout(connect, Math.min(5000, 500 * 2 ** retry++))
+  }
+  ws.onmessage = (e) => handle(JSON.parse(e.data))
+}
+
+function handle(m) {
+  switch (m.type) {
+    case 'hello_ok': pill($('conn'), true, 'gateway connected'); pill($('brain'), m.brain === 'up', 'brain ' + m.brain); break
+    case 'brain': pill($('brain'), m.state === 'up', 'brain ' + m.state); add('sys', m.state === 'up' ? 'Brain connected.' : 'Brain offline.'); break
+    case 'ack': if (m.queued) add('sys', 'Queued until the brain is back.'); break
+    case 'reply': {
+      const t0 = sent.get(m.id); sent.delete(m.id)
+      const bits = [m.lang]
+      if (t0) bits.push(((performance.now() - t0) / 1000).toFixed(1) + ' s')
+      if (m.card) bits.push('card: ' + m.card)
+      if (m.actions?.length) bits.push('actions: ' + m.actions.map(a => a.type + (a.confirm ? ' (confirm)' : '')).join(', '))
+      add('otto', m.speak, bits.join(' · '))
+      break
+    }
+    case 'approval': showApproval(m); break
+    case 'approval_closed': document.getElementById('ap-' + m.request_id)?.remove(); break
+    case 'error': add('sys', `Error${m.id ? ' (' + m.id + ')' : ''}: ${m.code}: ${m.message}`); sent.delete(m.id); break
+  }
+}
+
+function showApproval(m) {
+  if (document.getElementById('ap-' + m.request_id)) return
+  const d = document.createElement('div'); d.className = 'approval'; d.id = 'ap-' + m.request_id
+  const h = document.createElement('strong'); h.textContent = `Otto wants to use ${m.tool_name}`
+  const p = document.createElement('div'); p.textContent = m.description
+  const pre = document.createElement('pre'); pre.textContent = m.input_preview
+  const row = document.createElement('div'); row.className = 'row'
+  for (const [label, behavior, cls] of [['Allow', 'allow', ''], ['Deny', 'deny', 'secondary']]) {
+    const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.type = 'button'
+    b.onclick = () => { ws.send(JSON.stringify({ type: 'verdict', request_id: m.request_id, behavior, via: 'tap' })); d.remove(); add('sys', `${label} ${m.tool_name}`) }
+    row.appendChild(b)
+  }
+  d.append(h, p, pre, row); log.appendChild(d); log.scrollTop = log.scrollHeight
+}
+
+// Downscale to <=720p and re-encode as JPEG, like the phone will.
+async function toJpeg(file) {
+  const bmp = await createImageBitmap(file)
+  const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height), 720 / Math.min(bmp.width, bmp.height))
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale)
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  c.getContext('2d').drawImage(bmp, 0, 0, w, h)
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8))
+  const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(blob) })
+  return { image: { mime: 'image/jpeg', data: b64, w, h }, url: URL.createObjectURL(blob) }
+}
+
+$('f').onsubmit = async (e) => {
+  e.preventDefault()
+  const text = $('text').value.trim()
+  if (!text || ws?.readyState !== 1) return
+  const id = 'web-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+  const msg = {
+    type: 'ask', id, text, lang: $('lang').value, queue_if_offline: $('queue').checked,
+    context: { time: new Date().toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, source: 'web', mode: 'normal' },
+  }
+  let url
+  const f = $('img').files[0]
+  if (f) { const j = await toJpeg(f); msg.image = j.image; url = j.url }
+  add('me', text, f ? `photo ${msg.image.w}×${msg.image.h}` : '', url)
+  sent.set(id, performance.now())
+  ws.send(JSON.stringify(msg))
+  $('text').value = ''; $('img').value = ''
+}
+$('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit() } })
+connect()
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+# your signing settings
+ios/Local.xcconfig
+
+# secrets
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision
+
+# personal data: Otto's memory and anything captured
+brain/memory/*
+!brain/memory/README.md
+*.jpg
+*.jpeg
+*.heic
+*.m4a
+*.wav
+*.caf
+recordings/
+
+# Claude Code local state
+.claude/settings.local.json
+brain/.claude/settings.local.json
+
+# deps and build
+node_modules/
+bridge/node_modules/
+ios/build/
+ios/DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# OS
+.DS_Store
+
+# SwiftPM
+.build/
+.swiftpm/
+
+# Otto's voice, fetched by scripts/setup-voice.sh
+ios/OttoVoice/Vendor/
+ios/OttoVoice/Sources/SherpaOnnx/SherpaOnnx.swift

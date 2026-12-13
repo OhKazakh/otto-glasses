@@ -1,0 +1,10 @@
+// Copy to Local.xcconfig and fill in. Local.xcconfig is git-ignored.
+
+// Your Apple Team ID (10 characters). Xcode > Settings > Accounts, or the Signing tab of the target.
+DEVELOPMENT_TEAM = XXXXXXXXXX
+
+// Any reverse-domain name that is unique to you. Apple registers it to your account.
+OTTO_BUNDLE_ID = com.yourname.otto
+
+// Only if you create your own project in Meta's Wearables Developer Center.
+// META_APP_ID = 0

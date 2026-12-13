@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "otto": {
+      "command": "bun",
+      "args": [
+        "../bridge/src/channel/shim.ts"
+      ]
+    }
+  }
+}

@@ -1,0 +1,3 @@
+# Let search see the memory files, which .gitignore hides.
+!memory/
+!memory/**
