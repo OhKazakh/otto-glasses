@@ -28,6 +28,8 @@ node_modules/
 bridge/node_modules/
 ios/build/
 ios/DerivedData/
+# made by `xcodegen generate` from ios/project.yml
+ios/Otto.xcodeproj/
 *.xcuserstate
 xcuserdata/
 

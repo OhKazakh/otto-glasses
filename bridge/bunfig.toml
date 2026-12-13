@@ -1,0 +1,3 @@
+# Don't auto-load .env: the code reads bridge/.env itself, and `bun test` must never pick up
+# your real port and secrets (the test brain would dial your running gateway).
+env = false

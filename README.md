@@ -77,6 +77,8 @@ or as a login job, which also clears the brain's context at 4:00 every day:
 scripts/install-launchd.sh
 ```
 
+To remove those jobs, run `scripts/install-launchd.sh --uninstall`. To stop the brain, run `scripts/stop-brain.sh`.
+
 Open http://127.0.0.1:8790 and send a test question from the page. Do this before touching the phone.
 
 ### 2. The voice
@@ -253,7 +255,7 @@ cd ios/OttoCore && swift test
 ```
 
 ```bash
-cd ios && xcodebuild -project Otto.xcodeproj -scheme Otto -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd build
+cd ios && xcodegen generate && xcodebuild -project Otto.xcodeproj -scheme Otto -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd build
 ```
 
 Run `xcodegen generate` after editing `ios/project.yml` or adding files. The wire protocol is in [docs/protocol.md](docs/protocol.md).
