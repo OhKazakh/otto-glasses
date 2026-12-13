@@ -8,6 +8,16 @@ This is a hobby project built on two previews (Meta's Device Access Toolkit and 
 glasses ──Bluetooth── iPhone app ──Tailscale── gateway on your Mac ── Claude Code session
 ```
 
+## Demo
+
+![Otto in the iOS Simulator: a reminder that waits for a yes, a question about a saved note, and a question about a label](docs/media/otto-demo.gif)
+
+Recorded in the iOS Simulator with mock glasses, **not on real glasses**. A script sends the questions as text and a stand-in gateway returns made-up, pre-written replies, so it shows the app's screens, not the quality or speed of real answers. The "photo" is a drawn test image. No sound; also as [MP4](docs/media/otto-demo.mp4).
+
+| Ready | Read back, then your yes | A saved note | Look and ask |
+|---|---|---|---|
+| <img src="docs/media/otto-1-ready.png" alt="Home screen with Mac and mock glasses connected" width="200"> | <img src="docs/media/otto-2-confirm.png" alt="Reminder read back with Yes and No buttons" width="200"> | <img src="docs/media/otto-3-remember.png" alt="Answer to where the bike was left" width="200"> | <img src="docs/media/otto-4-label.png" alt="Answer about a drawn oat drink label, with the test image" width="200"> |
+
 ## What it does
 
 - **Ask by voice.** Say "Hey Otto" (or your own phrase), double-press the capture button, or hold the button in the app. Replies are short and spoken. English, Russian, Korean, Spanish, French, German, Portuguese, Italian and Japanese are built in ([add your own](#add-a-language)).
