@@ -4,6 +4,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'fs'
 import { join } from 'path'
 
 const argv = process.argv.slice(2)
+if (argv[0] === 'login') process.exit(0) // signed in
 const prompt = await Bun.stdin.text()
 const resumed = argv.includes('resume') ? argv[argv.indexOf('resume') + 1]! : null
 const image = argv.find((a) => a.startsWith('--image='))?.slice('--image='.length)

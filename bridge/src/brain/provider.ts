@@ -15,6 +15,10 @@ export interface TurnResult {
 }
 
 export interface Provider {
+  // true: nothing is kept on the model's side, so the instructions and memory go with every call
+  resendsInstructions?: boolean
+  note?: string // added to the instructions: what this model can't do
+  check?(): string | null // why it can't start, if it can't
   run(turn: Turn): Promise<TurnResult>
   forget(): void // delete whatever the model's tool keeps about past conversations
 }

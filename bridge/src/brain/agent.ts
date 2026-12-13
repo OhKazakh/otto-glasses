@@ -71,13 +71,19 @@ export function startAgent(o: {
     const started = generation
     const run = () => {
       const memory = readMemory(o.memoryDir)
-      const shown = session !== null && memory === shownMemory
+      const block = `[memory]\n${memory}\n[/memory]`
+      const shown = o.provider.resendsInstructions || (session !== null && memory === shownMemory)
       const prompt = [
-        ...(shown ? [] : [`[memory]\n${memory}\n[/memory]`]),
+        ...(shown ? [] : [block]),
         `[question id=${id} lang=${lang} device=${device}${image ? ' photo=attached' : ''}]`,
         event.content,
       ].join('\n')
-      const instructions = `${readFileSync(o.instructionsPath, 'utf8')}\n${DIFFERENCES}`
+      const instructions = [
+        readFileSync(o.instructionsPath, 'utf8'),
+        DIFFERENCES,
+        ...(o.provider.note ? [o.provider.note] : []),
+        ...(o.provider.resendsInstructions ? [block] : []),
+      ].join('\n')
       return o.provider
         .run({ instructions, prompt, image, schema: ANSWER_SCHEMA, session, timeoutMs: o.timeoutMs })
         .then((result) => ({ result, memory }))
@@ -88,7 +94,7 @@ export function startAgent(o: {
       try {
         turn = await run()
       } catch (e) {
-        if (e instanceof TurnTimeout || !session || started !== generation) throw e
+        if (e instanceof TurnTimeout || o.provider.resendsInstructions || !session || started !== generation) throw e
         o.log(`could not continue the conversation, starting a new one: ${(e as Error).message}`)
         session = null
         turn = await run()

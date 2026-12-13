@@ -62,10 +62,17 @@ export function codexProvider(o: { stateDir: string; bin?: string; model?: strin
 
   // The ChatGPT sign-in only: no API keys, and none of Otto's secrets.
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(([k]) => !/^(OPENAI_API_KEY|CODEX_API_KEY|OTTO_(TOKEN|SHIM_SECRET))$/.test(k)),
+    Object.entries(process.env).filter(([k]) => !/^(OPENAI_API_KEY|CODEX_API_KEY|OTTO_(TOKEN|SHIM_SECRET|KEY_\w+))$/.test(k)),
   )
 
   return {
+    check(): string | null {
+      const bin = o.bin ?? 'codex'
+      if (!Bun.which(bin)) return 'codex CLI not found on PATH. See the README: Choose the brain.'
+      const status = Bun.spawnSync([bin, 'login', 'status'], { env: { ...env, CODEX_HOME: home }, stdout: 'ignore', stderr: 'ignore' })
+      return status.exitCode === 0 ? null : `Codex isn't signed in for Otto yet. Sign in with your ChatGPT account:\n  CODEX_HOME='${home}' codex login`
+    },
+
     async run(turn: Turn): Promise<TurnResult> {
       writeFileSync(schemaPath, JSON.stringify(turn.schema), { mode: 0o600 })
       const proc = Bun.spawn([o.bin ?? 'codex', ...codexArgs(turn, { schemaPath, model: o.model })], {

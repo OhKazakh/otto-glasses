@@ -2,7 +2,8 @@
 # Start Otto's brain in tmux. OTTO_BRAIN (here or in bridge/.env) picks it:
 #   claude (default): an isolated, interactive Claude Code session with the otto channel.
 #     First run: attach and answer the dev-channel warning (and log in once for this config dir).
-#   codex: OpenAI's Codex CLI behind bridge/src/brain/main.ts.
+#   anything else (codex, or an API such as openai or ollama): bridge/src/brain/main.ts.
+# Choose with: cd bridge && bun run brain
 set -euo pipefail
 ROOT="${0:A:h:h}"
 SESSION=otto-brain
@@ -22,31 +23,21 @@ BRAIN="${OTTO_BRAIN:-$(setting OTTO_BRAIN)}"
 BRAIN="${BRAIN:-claude}"
 BRAIN="${BRAIN:l}"
 
-case "$BRAIN" in
-  claude) ;;
-  codex)
-    command -v codex >/dev/null || { echo "codex CLI not found on PATH. See the README: Another model as the brain."; exit 1; }
-    command -v tmux >/dev/null || { echo "tmux not found: brew install tmux"; exit 1; }
-    STATE="${OTTO_STATE_DIR:-$(setting OTTO_STATE_DIR)}"
-    CODEX_DIR="${STATE:-$HOME/.otto}/codex-home"
-    mkdir -p "$CODEX_DIR"
-    CODEX_HOME="$CODEX_DIR" codex login status >/dev/null 2>&1 || {
-      echo "Codex isn't signed in for Otto yet. Sign in with your ChatGPT account, then run this again:"
-      echo "  CODEX_HOME='$CODEX_DIR' codex login"
-      exit 1
-    }
-    if tmux has-session -t "$SESSION" 2>/dev/null; then
-      echo "Brain already running. Stop it first to switch: scripts/stop-brain.sh"
-      exit 0
-    fi
-    tmux new-session -d -s "$SESSION" -c "$ROOT/bridge" \
-      env OTTO_BRAIN=codex OTTO_MODEL="${OTTO_MODEL:-}" PATH="$PATH" bun src/brain/main.ts
-    echo "Brain started in tmux session '$SESSION' (codex)."
-    echo "Log: tmux attach -t $SESSION   (detach: Ctrl-b then d)"
+if [[ "$BRAIN" != claude ]]; then
+  command -v bun >/dev/null || { echo "bun not found on PATH: https://bun.sh"; exit 1; }
+  command -v tmux >/dev/null || { echo "tmux not found: brew install tmux"; exit 1; }
+  if tmux has-session -t "$SESSION" 2>/dev/null; then
+    echo "Brain already running. Stop it first to switch: scripts/stop-brain.sh"
     exit 0
-    ;;
-  *) echo "Unknown OTTO_BRAIN '$BRAIN' (claude or codex)."; exit 1 ;;
-esac
+  fi
+  settings=(OTTO_BRAIN="$BRAIN")
+  [[ -n "${OTTO_MODEL:-}" ]] && settings+=(OTTO_MODEL="$OTTO_MODEL")
+  (cd "$ROOT/bridge" && env $settings bun src/brain/main.ts --check) || exit 1
+  tmux new-session -d -s "$SESSION" -c "$ROOT/bridge" env $settings PATH="$PATH" bun src/brain/main.ts
+  echo "Brain started in tmux session '$SESSION' ($BRAIN)."
+  echo "Log: tmux attach -t $SESSION   (detach: Ctrl-b then d)"
+  exit 0
+fi
 
 command -v claude >/dev/null || { echo "claude CLI not found on PATH. Install it: curl -fsSL https://claude.ai/install.sh | bash"; exit 1; }
 command -v tmux >/dev/null || { echo "tmux not found: brew install tmux"; exit 1; }

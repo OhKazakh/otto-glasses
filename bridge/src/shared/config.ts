@@ -21,6 +21,10 @@ export interface Config {
   idleClearMs: number // clear the brain's context after this long without questions (0 = never)
   brain: string // 'claude' (Claude Code and its channel), or another brain from src/brain/main.ts
   brainTimeoutMs: number // other brains: give up on one question after this long
+  // The chosen brain's own settings, so one provider's key is never sent to another.
+  model?: string // OTTO_MODEL, else OTTO_MODEL_<NAME>
+  apiKey?: string // OTTO_KEY_<NAME>
+  apiUrl?: string // OTTO_URL_<NAME>
 }
 
 export function parseEnvFile(text: string): Record<string, string> {
@@ -57,6 +61,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
   const file = existsSync(ENV_PATH) ? parseEnvFile(readFileSync(ENV_PATH, 'utf8')) : {}
   const env = { ...file, ...process.env } as Record<string, string | undefined>
   const stateDir = env.OTTO_STATE_DIR ?? join(homedir(), '.otto')
+  const brain = (env.OTTO_BRAIN || 'claude').toLowerCase()
+  const own = (prefix: string) => env[`${prefix}_${brain.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`] || undefined
   const cfg: Config = {
     token: env.OTTO_TOKEN ?? '',
     shimSecret: env.OTTO_SHIM_SECRET ?? '',
@@ -68,7 +74,10 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     queueMax: 20,
     queueTtlMs: 15 * 60_000,
     idleClearMs: Number(env.OTTO_IDLE_CLEAR_MIN ?? 60) * 60_000,
-    brain: (env.OTTO_BRAIN || 'claude').toLowerCase(),
+    brain,
+    model: env.OTTO_MODEL || own('OTTO_MODEL'),
+    apiKey: own('OTTO_KEY'),
+    apiUrl: own('OTTO_URL'),
     brainTimeoutMs: Number(env.OTTO_BRAIN_TIMEOUT_S || 90) * 1000,
     ...overrides,
   }

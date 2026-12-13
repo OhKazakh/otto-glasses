@@ -1,6 +1,6 @@
 # Otto
 
-A voice assistant for Ray-Ban Meta Gen 2 glasses that you build and run yourself. The iPhone app listens and speaks, and a Claude Code session on your own Mac does the thinking ([or OpenAI's Codex CLI](#another-model-as-the-brain)). There is no hosted service and no API key.
+A voice assistant for Ray-Ban Meta Gen 2 glasses that you build and run yourself. The iPhone app listens and speaks, and a Claude Code session on your own Mac does the thinking ([or another model you choose](#choose-the-brain)). There is no hosted service, and with Claude Code no API key.
 
 This is a hobby project built on two previews (Meta's Device Access Toolkit and Claude Code channels), so expect rough edges. **It is for your own personal testing, not a released product:** some of Meta's toolkit features are experimental and may not be shipped in a production app without Meta's permission. It is an independent project, not affiliated with, endorsed or sponsored by Meta Platforms, EssilorLuxottica, Anthropic, OpenAI, Spotify or Google. Ray-Ban is a trademark of Luxottica; Meta, Claude, ChatGPT, Codex, Spotify and Gmail are trademarks of their owners and are used here only to say what Otto works with.
 
@@ -25,7 +25,7 @@ glasses ──Bluetooth── iPhone app ──Tailscale── gateway on your M
 - An iPhone with iOS 26 or later (the offline fallback also needs Apple Intelligence)
 - A Mac that stays on and awake, with macOS 26 or later and Xcode 26 or later
 - An Apple ID (a free one works, see the limits below)
-- [Claude Code](https://code.claude.com), logged in with your own claude.ai subscription, or [another brain](#another-model-as-the-brain). Otto's questions count against your usage.
+- [Claude Code](https://code.claude.com), logged in with your own claude.ai subscription, or [another account or API](#choose-the-brain). Otto's questions count against your usage.
 - [Tailscale](https://tailscale.com) on the Mac and the iPhone, in the same tailnet, with MagicDNS on
 - [Bun](https://bun.sh), and `brew install tmux xcodegen`
 
@@ -116,52 +116,65 @@ In the app's settings:
 - **Gmail:** [docs/email.md](docs/email.md). Off by default.
 - **Spotify:** needs Premium and your own app at developer.spotify.com with the redirect URI `ottomusic://spotify`. Paste its client ID in the app. Read [Spotify's Developer Policy](https://developer.spotify.com/policy) first: it restricts letting people control Spotify by voice, and following it is your responsibility.
 
-## Another model as the brain
+## Choose the brain
 
-Claude Code is the default. You can use OpenAI's [Codex CLI](https://learn.chatgpt.com/docs/developer-commands?surface=cli) instead, signed in with your ChatGPT plan.
+Claude Code is the default and the only one with every feature. To use another account or API, run this and follow the questions:
 
-**This has only been tested with a stand-in for the CLI, not with real Codex or a ChatGPT account.** The flags follow OpenAI's documentation as of December 2026. Expect to fix something on the first real run, and check how fast and how good the answers are before you rely on it.
+```bash
+cd bridge && bun run brain
+```
 
-1. Install the CLI: `curl -fsSL https://chatgpt.com/codex/install.sh | sh`
-2. Add `OTTO_BRAIN=codex` to `bridge/.env`.
-3. Sign in once, choosing your ChatGPT account. Otto uses a Codex home of its own, so your settings, `AGENTS.md`, MCP servers and history stay out of it:
+| You have | Choose | Sign-in | Tried for real? |
+|---|---|---|---|
+| A Claude account | `claude` | Claude Code login | yes |
+| A ChatGPT plan | `codex` | Codex CLI login | no |
+| An API key: OpenAI, Anthropic, Google Gemini, OpenRouter, xAI, Mistral, Groq, DeepSeek | its name | paste the key | no |
+| A model on your Mac: Ollama, LM Studio | `ollama`, `lmstudio` | none | no |
+| Any other OpenAI-compatible API | `custom` | its address and key | no |
+
+**Everything except Claude Code has only been tested against stand-ins**, not the real services. Expect to fix something on the first run, and check how fast and how good the answers are before you rely on it.
+
+The chooser lists the models your key can use. Pick one that reads images, or photo questions fail. Keys are saved in `bridge/.env` on your Mac, each under its own name, and are only sent to that provider. API keys are billed by the provider for every question, and each one sends the instructions, your memory files and the last ten exchanges.
+
+Then restart the brain with `scripts/stop-brain.sh` and `scripts/start-brain.sh`. For anything but Claude Code the tmux window shows a log, and there are no prompts to accept.
+
+For **Codex**, install the CLI (`curl -fsSL https://chatgpt.com/codex/install.sh | sh`) and sign in once with your ChatGPT account. Otto uses a Codex home of its own, so your settings, `AGENTS.md`, MCP servers and history stay out of it:
 
 ```bash
 mkdir -p ~/.otto/codex-home && CODEX_HOME=~/.otto/codex-home codex login
 ```
 
-4. Run `scripts/stop-brain.sh`, then `scripts/start-brain.sh`. The tmux window now shows a log, and there are no prompts to accept.
-
-To switch back, remove the line and restart the brain.
+**Not offered:** signing in with a Google account. Gemini CLI no longer serves personal accounts, and its replacement, Antigravity CLI, has permission settings that apply to your whole account and takes no photos when scripted. Use a Gemini API key instead. Other chat subscriptions aren't connected, and they usually don't include API access. Anthropic describes its OpenAI-compatible address as meant for testing, so for long-term Claude use stay with Claude Code.
 
 ### What differs
 
-| | Claude Code | Codex |
-|---|---|---|
-| How it runs | one long session, fed through a channel | one `codex exec` run per question, resuming the same thread |
-| Tools | reads and edits memory, web search | none but web search, and that from OpenAI's cached index, so prices and news can be old |
-| Memory | the brain reads and writes the files | the files are put in the prompt, and the bridge applies the line changes the model asks for |
-| Old saved photos | can look at them again | can't; it has only the note |
-| Gmail | optional | **not available** |
-| Voice approvals | Claude Code asks, you answer by voice | never asked: it can do nothing that needs approval |
-| Clearing | `/clear` after an idle hour and at 4:00 | a new thread at the same times; everything in `~/.otto/codex-home` but the sign-in is deleted |
+| | Claude Code | Codex | API or local model |
+|---|---|---|---|
+| Conversation | one long session | one thread, resumed for each question | the last ten exchanges, newest photo only |
+| Web search | live | OpenAI's cached index, so prices and news can be old | none |
+| Memory | reads and writes the files | gets the files, asks for line changes | same as Codex |
+| Old saved photos | can look at them again | only the note | only the note |
+| Gmail | optional | **not available** | **not available** |
+| Voice approvals | asked, you answer by voice | never needed | never needed |
+| Clearing (idle hour, 4:00) | `/clear` | new thread; everything in `~/.otto/codex-home` but the sign-in is deleted | history dropped |
 
-Gmail is left off on purpose. `codex exec` can't stop and ask you, so there is no safe way to confirm a send, and reading mail without that hasn't been tried. Reminders, calendar events and contacts work as before, because the phone itself reads them back and waits for your yes.
+Gmail is left off on purpose: these brains can't stop and ask you before a send. Reminders, calendar events and contacts work as before, because the phone itself reads them back and waits for your yes.
 
-The bridge runs Codex in its read-only sandbox with the shell, image viewer, apps, plugins, hooks and sub-agents turned off. It never passes a flag that loosens approvals or the sandbox, and `codex exec` turns down any approval request. The shell is off because Codex's read-only sandbox can still read files anywhere on your Mac.
+An API or local model gets no tools at all. Codex runs in its read-only sandbox with the shell, image viewer, apps, plugins, hooks and sub-agents turned off. The bridge never passes a flag that loosens approvals or the sandbox, and `codex exec` turns down any approval request. The shell is off because that sandbox can still read files anywhere on your Mac.
 
-`brain/CLAUDE.md` is still where you change how it talks. The bridge adds a few lines saying what this brain can't do. Changes apply from the next new thread.
+`brain/CLAUDE.md` is still where you change how it talks. The bridge adds a few lines saying what the brain can't do.
 
-To add a different model (Gemini CLI, an API), write one file like [bridge/src/brain/codex.ts](bridge/src/brain/codex.ts) that implements [Provider](bridge/src/brain/provider.ts), and list it in [main.ts](bridge/src/brain/main.ts) and `scripts/start-brain.sh`.
+To add an API, add a line to [apis.ts](bridge/src/brain/apis.ts). For another kind of model, implement [Provider](bridge/src/brain/provider.ts) as [codex.ts](bridge/src/brain/codex.ts) and [api.ts](bridge/src/brain/api.ts) do, and add it to [brains.ts](bridge/src/brain/brains.ts).
 
 ## Settings on the Mac
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `OTTO_BRAIN` | `claude` | `claude` or `codex` (`bridge/.env`, or set when running `start-brain.sh`) |
-| `OTTO_MODEL` | `sonnet`; Codex: its own default | model for the brain (set when running `start-brain.sh`) |
+| `OTTO_BRAIN` | `claude` | which brain; set it with `bun run brain` (`bridge/.env`, or when running `start-brain.sh`) |
+| `OTTO_KEY_<NAME>`, `OTTO_MODEL_<NAME>`, `OTTO_URL_<NAME>` | none | each brain's key, model and address (`bridge/.env`, written by `bun run brain`) |
+| `OTTO_MODEL` | `sonnet`; others: their saved model | model, set when running `start-brain.sh` |
 | `OTTO_EFFORT` | `low` | Claude Code's effort level, same place |
-| `OTTO_BRAIN_TIMEOUT_S` | `90` | Codex: give up on a question after this long (`bridge/.env`) |
+| `OTTO_BRAIN_TIMEOUT_S` | `90` | other brains: give up on a question after this long (`bridge/.env`) |
 | `OTTO_PORT` | `8790` | gateway port (`bridge/.env`) |
 | `OTTO_BIND_TAILSCALE` | `1` | `0` keeps the gateway on localhost only (`bridge/.env`) |
 | `OTTO_IDLE_CLEAR_MIN` | `60` | clear the brain's context after this many idle minutes, `0` for never |
@@ -194,7 +207,7 @@ Otto is an experiment, not a safety or medical tool. Answers come from an AI rea
 
 The full policy is in [PRIVACY.md](PRIVACY.md).
 
-- Your questions, photos, calendar entries for schedule questions and saved notes are processed by Claude on your account. With `OTTO_BRAIN=codex` they go to OpenAI instead, under your ChatGPT plan's data settings, and each new thread gets all your memory files, not only the one a question needs.
+- Your questions, photos, calendar entries for schedule questions and saved notes are processed by Claude on your account. With another brain they go to that provider instead, under its data terms (with OpenRouter, also to whoever runs the model; with Ollama or LM Studio on your Mac, nowhere), and it gets all your memory files, not only the one a question needs.
 - Speech is turned into text on the iPhone. Audio is not sent to your Mac.
 - Weather uses [Open-Meteo](https://open-meteo.com) with a rough location (about 10 km). Weather data by Open-Meteo.com, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free API is for non-commercial use only.
 - Notes live in `brain/memory/` on your Mac, which git ignores. Photos are deleted after the reply unless you asked to remember them.
@@ -215,7 +228,7 @@ The full policy is in [PRIVACY.md](PRIVACY.md).
 ## Development
 
 ```
-bridge/   gateway (Bun), the channel shim that Claude Code starts, and src/brain/ for other models
+bridge/   gateway (Bun), the channel shim that Claude Code starts, and src/brain/ for other brains
 brain/    the brain session's instructions, settings and memory
 ios/      iPhone app (XcodeGen), OttoCore and OttoVoice packages
 scripts/  start and stop the brain, voice download, launchd jobs

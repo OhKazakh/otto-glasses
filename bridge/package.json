@@ -5,6 +5,7 @@
   "scripts": {
     "init": "bun src/init.ts",
     "gateway": "bun src/gateway/server.ts",
+    "brain": "bun src/brain/choose.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit -p .",
     "gmail-login": "bun src/gmail/login.ts"
