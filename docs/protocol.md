@@ -76,6 +76,8 @@ what is this?
 
 The brain answers with the MCP tool `reply({id, speak, lang, card?, actions?})`, once per id. A second reply for the same id returns an error to the brain.
 
+With `OTTO_BRAIN` set to another model, `bridge/src/brain/` takes the shim's place on `/shim` with the same messages: it turns each event into one run of that model and sends the `reply` itself. It sends no `approval`.
+
 ## Photos
 Written to `~/.otto/inbox/<id>.jpg` (mode 600), deleted when the reply is delivered, when the ask fails, after 10 minutes, and when the gateway starts. Nothing in the inbox is synced or committed.
 

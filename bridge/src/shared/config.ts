@@ -19,6 +19,8 @@ export interface Config {
   queueMax: number
   queueTtlMs: number
   idleClearMs: number // clear the brain's context after this long without questions (0 = never)
+  brain: string // 'claude' (Claude Code and its channel), or another brain from src/brain/main.ts
+  brainTimeoutMs: number // other brains: give up on one question after this long
 }
 
 export function parseEnvFile(text: string): Record<string, string> {
@@ -66,6 +68,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     queueMax: 20,
     queueTtlMs: 15 * 60_000,
     idleClearMs: Number(env.OTTO_IDLE_CLEAR_MIN ?? 60) * 60_000,
+    brain: (env.OTTO_BRAIN || 'claude').toLowerCase(),
+    brainTimeoutMs: Number(env.OTTO_BRAIN_TIMEOUT_S || 90) * 1000,
     ...overrides,
   }
   if (cfg.token.length < 16) throw new Error(`OTTO_TOKEN missing or too short. Run: bun run init (writes ${ENV_PATH})`)

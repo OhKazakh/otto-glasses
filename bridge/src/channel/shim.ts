@@ -8,11 +8,11 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { loadConfig } from '../shared/config'
-import { ReplyBody, describeError, parseJson, type ToShim } from '../shared/protocol'
+import { gatewayLink } from '../shared/gateway-link'
+import { ReplyBody, describeError } from '../shared/protocol'
 
 const cfg = loadConfig()
 const GATEWAY_URL = process.env.OTTO_GATEWAY_URL ?? `ws://127.0.0.1:${cfg.port}/shim`
-const ACK_TIMEOUT_MS = 5_000
 
 const log = (m: string) => process.stderr.write(`[otto-shim] ${m}\n`)
 
@@ -68,61 +68,21 @@ const mcp = new Server(
 )
 
 // ---------------- gateway connection ----------------
-let gw: WebSocket | null = null
-let ready = false
-let backoff = 250
-const acks = new Map<string, (ack: Extract<ToShim, { type: 'reply_ack' }>) => void>()
-
-function sendToGateway(msg: object): boolean {
-  if (!gw || !ready || gw.readyState !== WebSocket.OPEN) return false
-  gw.send(JSON.stringify(msg))
-  return true
-}
-
-function connectGateway(): void {
-  const ws = new WebSocket(GATEWAY_URL)
-  gw = ws
-  ws.onopen = () => ws.send(JSON.stringify({ type: 'shim_hello', secret: cfg.shimSecret }))
-  ws.onmessage = (e) => {
-    const msg = parseJson(String(e.data)) as ToShim | undefined
-    if (!msg || typeof msg !== 'object') return
-    switch (msg.type) {
-      case 'shim_ok':
-        ready = true
-        backoff = 250
-        log('connected to gateway')
-        return
-      case 'event':
-        void mcp.notification({ method: 'notifications/claude/channel', params: { content: msg.content, meta: msg.meta } })
-        return
-      case 'verdict':
-        void mcp.notification({
-          method: 'notifications/claude/channel/permission',
-          params: { request_id: msg.request_id, behavior: msg.behavior },
-        })
-        return
-      case 'reply_ack': {
-        const done = acks.get(msg.id)
-        if (done) {
-          acks.delete(msg.id)
-          done(msg)
-        }
-        return
-      }
+const link = gatewayLink({
+  url: GATEWAY_URL,
+  secret: cfg.shimSecret,
+  log,
+  onMessage: (msg) => {
+    if (msg.type === 'event') {
+      void mcp.notification({ method: 'notifications/claude/channel', params: { content: msg.content, meta: msg.meta } })
+    } else {
+      void mcp.notification({
+        method: 'notifications/claude/channel/permission',
+        params: { request_id: msg.request_id, behavior: msg.behavior },
+      })
     }
-  }
-  ws.onclose = (e) => {
-    if (gw === ws) {
-      ready = false
-      gw = null
-    }
-    if (e.code === 4001) log('gateway rejected the shim secret; check bridge/.env')
-    if (e.code === 4000) return // replaced by a newer shim: this process is stale, stop reconnecting
-    setTimeout(connectGateway, backoff)
-    backoff = Math.min(backoff * 2, 5_000)
-  }
-  ws.onerror = () => {} // onclose follows
-}
+  },
+})
 
 // ---------------- MCP handlers ----------------
 mcp.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [REPLY_TOOL] }))
@@ -132,17 +92,8 @@ mcp.setRequestHandler(CallToolRequestSchema, async (req) => {
   const parsed = ReplyBody.safeParse(req.params.arguments)
   if (!parsed.success) return { isError: true, content: [{ type: 'text', text: `invalid reply: ${describeError(parsed.error)}` }] }
   const reply = parsed.data
-  const ack = new Promise<Extract<ToShim, { type: 'reply_ack' }> | null>((resolve) => {
-    acks.set(reply.id, resolve)
-    setTimeout(() => {
-      if (acks.delete(reply.id)) resolve(null)
-    }, ACK_TIMEOUT_MS)
-  })
-  if (!sendToGateway({ type: 'reply', ...reply })) {
-    acks.delete(reply.id)
-    return { isError: true, content: [{ type: 'text', text: 'gateway unreachable; the reply was not delivered' }] }
-  }
-  const res = await ack
+  const res = await link.reply(reply)
+  if (res === 'unreachable') return { isError: true, content: [{ type: 'text', text: 'gateway unreachable; the reply was not delivered' }] }
   if (!res) return { isError: true, content: [{ type: 'text', text: 'gateway did not confirm the reply' }] }
   if (res.error) return { isError: true, content: [{ type: 'text', text: res.error }] }
   return { content: [{ type: 'text', text: res.delivered ? 'sent' : 'queued: no phone connected, it will be delivered when one reconnects' }] }
@@ -159,7 +110,7 @@ const PermissionRequest = z.object({
 })
 
 mcp.setNotificationHandler(PermissionRequest, async ({ params }) => {
-  const ok = sendToGateway({
+  const ok = link.send({
     type: 'approval',
     request_id: params.request_id,
     tool_name: params.tool_name,
@@ -170,6 +121,6 @@ mcp.setNotificationHandler(PermissionRequest, async ({ params }) => {
 })
 
 await mcp.connect(new StdioServerTransport())
-connectGateway()
+link.connect()
 
 process.stdin.on('close', () => process.exit(0)) // Claude Code went away

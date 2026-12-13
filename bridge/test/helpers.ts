@@ -31,6 +31,8 @@ export function testConfig(stateDir = tempState()): Config {
     queueMax: 3,
     queueTtlMs: 60_000,
     idleClearMs: 0,
+    brain: 'claude',
+    brainTimeoutMs: 5_000,
   }
 }
 
