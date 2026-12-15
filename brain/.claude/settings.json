@@ -10,8 +10,6 @@
       "mcp__otto__reply",
       "Read(~/.otto/inbox/**)",
       "Read(./memory/**)",
-      "Edit(./memory/**)",
-      "Write(./memory/**)",
       "Glob(./memory/**)",
       "Grep(./memory/**)",
       "WebSearch",
@@ -26,6 +24,8 @@
       "Read(~/Library/Keychains/**)"
     ],
     "ask": [
+      "Edit(./memory/**)",
+      "Write(./memory/**)",
       "mcp__gmail__gmail_send_draft"
     ]
   }

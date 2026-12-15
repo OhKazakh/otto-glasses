@@ -5,7 +5,7 @@ import { gatewayLink, type BrainInput } from '../shared/gateway-link'
 import type { Lang } from '../shared/protocol'
 import type { z } from 'zod'
 import { ANSWER_SCHEMA, parseAnswer } from './answer'
-import { applyMemory, readMemory } from './memory-files'
+import { applyMemory, readMemory, type MemoryChange } from './memory-files'
 import { TurnTimeout, type Provider } from './provider'
 
 type LangCode = z.infer<typeof Lang>
@@ -34,6 +34,20 @@ const NOT_SAVED: Record<LangCode, string> = {
   ja: 'すみません、記憶を更新できませんでした。',
 }
 
+const NOT_APPROVED: Record<LangCode, string> = {
+  en: "OK, I won't save that.",
+  ru: 'Хорошо, не буду это сохранять.',
+  ko: '알겠어요, 저장하지 않을게요.',
+  es: 'De acuerdo, no lo guardaré.',
+  fr: "D'accord, je ne l'enregistre pas.",
+  de: 'Okay, ich speichere das nicht.',
+  pt: 'Certo, não vou guardar isso.',
+  it: 'Va bene, non lo salvo.',
+  ja: 'わかりました、保存しません。',
+}
+
+const APPROVAL_WAIT_MS = Number(process.env.OTTO_APPROVAL_WAIT_S) * 1000 || 60_000
+
 // Added after brain/CLAUDE.md, which is written for Claude Code.
 const DIFFERENCES = `
 ## Where you differ from the text above (this wins)
@@ -58,6 +72,31 @@ export function startAgent(o: {
   let shownMemory = '' // what this conversation has already been given
   let generation = 0 // bumped by clear(), so a turn in flight doesn't bring the old one back
   let tail = Promise.resolve()
+  const verdicts = new Map<string, (allow: boolean) => void>()
+
+  // Memory outlives the conversation, and what the model asks to save may come from a photo or
+  // a web page, so nothing is written until the wearer says yes on the phone. No answer is no.
+  function approveMemory(changes: MemoryChange[]): Promise<boolean> {
+    const request_id = Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => 'abcdefghijkmnopqrstuvwxyz'[b % 25]).join('')
+    const lines = changes.map((c) => `${c.file}: ${c.new ?? `remove "${c.old}"`}`).join('\n')
+    return new Promise((resolve) => {
+      const done = (allow: boolean) => {
+        clearTimeout(timer)
+        verdicts.delete(request_id)
+        resolve(allow)
+      }
+      const timer = setTimeout(() => done(false), APPROVAL_WAIT_MS)
+      verdicts.set(request_id, done)
+      const sent = link.send({
+        type: 'approval',
+        request_id,
+        tool_name: 'Save to memory',
+        description: 'Otto wants to save this to its memory',
+        input_preview: lines.slice(0, 20_000),
+      })
+      if (!sent) done(false)
+    })
+  }
 
   const forget = () => {
     session = null
@@ -103,7 +142,12 @@ export function startAgent(o: {
       if (started === generation) {
         session = turn.result.session
         shownMemory = turn.memory
-        if (!applyMemory(o.memoryDir, memory)) {
+        if (memory.length && !(await approveMemory(memory))) {
+          o.log('memory change not approved')
+          reply.speak = NOT_APPROVED[reply.lang]
+          delete reply.card
+          delete reply.actions
+        } else if (!applyMemory(o.memoryDir, memory)) {
           o.log('a memory change could not be made')
           reply.speak = NOT_SAVED[reply.lang]
           delete reply.card
@@ -124,6 +168,7 @@ export function startAgent(o: {
     secret: o.secret,
     log: o.log,
     onMessage: (msg) => {
+      if (msg.type === 'verdict') verdicts.get(msg.request_id)?.(msg.behavior === 'allow')
       if (msg.type === 'event') tail = tail.then(() => answer(msg)).catch((e) => o.log(`error: ${(e as Error).message}`))
     },
   })
