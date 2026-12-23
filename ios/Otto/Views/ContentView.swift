@@ -245,9 +245,11 @@ struct AboutMeSection: View {
 
   var body: some View {
     Section {
-      Button(copied ? "Prompt copied" : "Copy prompt") {
+      Button {
         UIPasteboard.general.string = AboutMe.prompt
         copied = true
+      } label: {
+        Label { Text(copied ? "Prompt copied" : "Copy prompt") } icon: { SwapIcon(name: copied ? "checkmark" : "doc.on.doc") }
       }
       TextField("Paste your profile here", text: $profile, axis: .vertical).lineLimit(3...10)
       Button("Save to Otto") {

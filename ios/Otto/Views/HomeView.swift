@@ -39,7 +39,7 @@ struct HomeView: View {
     VStack(spacing: 10) {
       ViewThatFits(in: .horizontal) {
         HStack(spacing: 8) { macChip; glassesChip; cameraChip; wakeChip }
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
           HStack(spacing: 8) { macChip; glassesChip }
           HStack(spacing: 8) { cameraChip; wakeChip }
         }
@@ -115,7 +115,7 @@ struct HomeView: View {
   // MARK: Last exchange
 
   @ViewBuilder private var exchange: some View {
-    if talk.heard.isEmpty && talk.answer.isEmpty && talk.card == nil && talk.note == nil
+    if talk.heard.isEmpty && talk.answer.isEmpty && talk.card == nil && talk.note == nil && talk.done == nil
         && model.lastPhoto == nil && !talk.photoInFlight {
       hint
     }
@@ -142,6 +142,9 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+    if let done = talk.done {
+      Label(done, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(.green)
     }
     if let note = talk.note { Text(note).font(.footnote).foregroundStyle(.orange) }
     if let image = model.lastPhoto {
@@ -205,13 +208,18 @@ struct HomeView: View {
           Spacer()
           TalkButton(talk: talk)
           Spacer()
-          Button(typing ? "Hide keyboard" : "Type instead", systemImage: typing ? "keyboard.chevron.compact.down" : "keyboard") {
+          Button {
             typing.toggle()
             fieldFocused = typing
+          } label: {
+            Label { Text(typing ? "Hide keyboard" : "Type instead") } icon: {
+              SwapIcon(name: typing ? "keyboard.chevron.compact.down" : "keyboard")
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
           }
           .labelStyle(.iconOnly)
           .font(.title2)
-          .frame(width: 44, height: 44)
         }
         Text(TalkButton.label(talk)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
       }
@@ -242,7 +250,7 @@ struct TalkButton: View {
         if talk.phase == .thinking {
           ProgressView().controlSize(.large).tint(.white)
         } else {
-          Image(systemName: icon).font(.system(size: 36)).foregroundStyle(.white)
+          SwapIcon(name: icon).font(.system(size: 36)).foregroundStyle(.white)
         }
       }
       .frame(width: 92, height: 92)
@@ -310,6 +318,18 @@ struct ConfirmCard: View {
   }
 }
 
+/// A symbol that crossfades when it changes; it switches at once with Reduce Motion on.
+struct SwapIcon: View {
+  let name: String
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    Image(systemName: name)
+      .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: name)
+  }
+}
+
 /// A status pill that's also a button.
 private struct Chip: View {
   enum Style { case on, off, stopped, problem }
@@ -321,7 +341,7 @@ private struct Chip: View {
 
   var body: some View {
     Button(action: action) {
-      Label(text, systemImage: icon)
+      Label { Text(text) } icon: { SwapIcon(name: icon) }
         .font(.footnote.weight(.medium))
         .lineLimit(1)
         .fixedSize()
@@ -329,6 +349,8 @@ private struct Chip: View {
         .frame(minHeight: 34)
         .foregroundStyle(foreground)
         .background(background, in: Capsule())
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
   }
@@ -359,10 +381,12 @@ private struct Notice: View {
   var perform: () -> Void = {}
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 10) {
+    HStack(spacing: 10) {
       Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
       Text(text).frame(maxWidth: .infinity, alignment: .leading)
-      if let action { Button(action, action: perform) }
+      if let action {
+        Button(action: perform) { Text(action).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
+      }
     }
     .font(.subheadline)
     .padding(12)

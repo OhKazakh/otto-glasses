@@ -22,24 +22,37 @@
   .pill { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
   .pill.on { color: var(--good); border-color: currentColor; }
   .pill.off { color: var(--bad); border-color: currentColor; }
-  #log { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-height: 240px; max-height: 60vh; overflow-y: auto; }
+  #log { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-height: 240px; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
   .msg { padding: 8px 10px; border-radius: 10px; margin: 6px 0; max-width: 90%; white-space: pre-wrap; word-wrap: break-word; }
   .me { background: var(--accent); color: var(--accent-ink); margin-left: auto; }
   .otto { background: var(--bg); border: 1px solid var(--line); }
   .sys { color: var(--muted); font-size: 13px; text-align: center; max-width: none; }
   .meta { display: block; font-size: 12px; opacity: 0.75; margin-top: 4px; }
   .thumb { display: block; max-width: 180px; border-radius: 6px; margin-top: 6px; }
+  .waiting { color: var(--muted); }
   .approval { background: var(--warn-bg); color: var(--warn); border: 1px solid currentColor; border-radius: 10px; padding: 10px; margin: 8px 0; }
-  .approval pre { white-space: pre-wrap; font-size: 12px; max-height: 160px; overflow: auto; margin: 6px 0; color: var(--ink); }
-  .approval .row { display: flex; gap: 8px; }
+  .approval pre { white-space: pre-wrap; font-size: 12px; max-height: 160px; overflow: auto; overscroll-behavior: contain; margin: 6px 0; color: var(--ink); }
+  .approval.open pre { max-height: none; }
+  .approval.done { background: transparent; color: var(--good); }
+  .approval.done.denied { color: var(--muted); }
+  .approval .row { display: flex; gap: 8px; flex-wrap: wrap; }
   form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; }
   textarea { grid-column: 1 / -1; width: 100%; min-height: 64px; resize: vertical; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; }
   .opts { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .opts label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+  .opts input[type=checkbox] { width: 20px; height: 20px; margin: 0; }
   select, input[type=file] { font: inherit; font-size: 13px; color: var(--ink); }
-  select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
-  button { font: inherit; border: 0; border-radius: 8px; padding: 8px 16px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; min-height: 44px; }
+  button { font: inherit; border: 0; border-radius: 8px; padding: 8px 16px; min-height: 44px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
   button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
   button:disabled { opacity: 0.5; cursor: default; }
+  button:active:not(:disabled) { opacity: 0.75; }
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal { animation: reveal 220ms ease-out; }
+    .waiting { animation: wait 1.4s ease-in-out infinite alternate; }
+    @keyframes reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+    @keyframes wait { to { opacity: 0.5; } }
+  }
   @media (max-width: 520px) { form { grid-template-columns: 1fr; } .pills { margin-left: 0; } }
 </style>
 </head>
@@ -63,17 +76,44 @@
 const TOKEN = '__OTTO_TOKEN__'
 const $ = (id) => document.getElementById(id)
 const log = $('log')
-const sent = new Map() // id -> t0
+const sent = new Map() // id -> { t0, mine, answer }: the question's bubble and the one its answer fills
 let ws, retry = 0
 
-function add(cls, text, metaText, imgUrl) {
-  const d = document.createElement('div')
+const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 40
+const toBottom = () => { log.scrollTop = log.scrollHeight }
+
+function fill(d, cls, text, metaText, imgUrl) {
   d.className = 'msg ' + cls
   d.textContent = text
-  if (imgUrl) { const i = document.createElement('img'); i.src = imgUrl; i.className = 'thumb'; d.appendChild(i) }
-  if (metaText) { const m = document.createElement('span'); m.className = 'meta'; m.textContent = metaText; d.appendChild(m) }
-  log.appendChild(d); log.scrollTop = log.scrollHeight
+  if (imgUrl) {
+    const i = document.createElement('img'); i.className = 'thumb reveal'; i.alt = 'Attached photo'
+    // The picture gets its height only once it loads.
+    const follow = atBottom()
+    i.onload = () => { if (follow) toBottom() }
+    i.src = imgUrl; d.appendChild(i)
+  }
+  if (metaText) setMeta(d, metaText)
+}
+function setMeta(d, text) {
+  let m = d.querySelector('.meta')
+  if (!m) { m = document.createElement('span'); m.className = 'meta'; d.appendChild(m) }
+  m.textContent = text
+}
+function add(cls, text, metaText, imgUrl) {
+  const follow = cls === 'me' || atBottom() // don't pull someone away from what they're reading
+  const d = document.createElement('div')
+  log.appendChild(d)
+  fill(d, cls, text, metaText, imgUrl)
+  if (follow) toBottom()
   return d
+}
+// The answer (or error) takes over the "Thinking…" bubble of its question.
+function settle(id, cls, text, metaText) {
+  const q = sent.get(id); sent.delete(id)
+  if (!q) return add(cls, text, metaText)
+  const follow = atBottom()
+  fill(q.answer, cls + ' reveal', text, metaText)
+  if (follow) toBottom()
 }
 function pill(el, on, label) { el.textContent = label; el.className = 'pill ' + (on ? 'on' : 'off') }
 
@@ -81,6 +121,7 @@ function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`)
   ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ type: 'hello', token: TOKEN, device: 'test-page' })) }
   ws.onclose = () => {
+    document.querySelectorAll('.approval:not(.done)').forEach(d => d.remove()) // the gateway sends open ones again
     pill($('conn'), false, 'gateway offline'); pill($('brain'), false, 'brain ?')
     setTimeout(connect, Math.min(5000, 500 * 2 ** retry++))
   }
@@ -91,34 +132,61 @@ function handle(m) {
   switch (m.type) {
     case 'hello_ok': pill($('conn'), true, 'gateway connected'); pill($('brain'), m.brain === 'up', 'brain ' + m.brain); break
     case 'brain': pill($('brain'), m.state === 'up', 'brain ' + m.state); add('sys', m.state === 'up' ? 'Brain connected.' : 'Brain offline.'); break
+    case 'ack': {
+      const q = sent.get(m.id)
+      if (q) setMeta(q.mine, [q.photo, '✓ sent'].filter(Boolean).join(' · '))
+      break
+    }
     case 'reply': {
-      const t0 = sent.get(m.id); sent.delete(m.id)
+      const t0 = sent.get(m.id)?.t0
       const bits = [m.lang]
       if (t0) bits.push(((performance.now() - t0) / 1000).toFixed(1) + ' s')
       if (m.card) bits.push('card: ' + m.card)
       if (m.actions?.length) bits.push('actions: ' + m.actions.map(a => a.type + (a.confirm ? ' (confirm)' : '')).join(', '))
-      add('otto', m.speak, bits.join(' · '))
+      settle(m.id, 'otto', m.speak, bits.join(' · '))
       break
     }
     case 'approval': showApproval(m); break
-    case 'approval_closed': document.getElementById('ap-' + m.request_id)?.remove(); break
-    case 'error': add('sys', `Error${m.id ? ' (' + m.id + ')' : ''}: ${m.code}: ${m.message}`); sent.delete(m.id); break
+    case 'approval_closed': closeApproval(m.request_id); break
+    case 'error': settle(m.id, 'sys', `Error${m.id ? ' (' + m.id + ')' : ''}: ${m.code}: ${m.message}`); break
   }
 }
 
 function showApproval(m) {
   if (document.getElementById('ap-' + m.request_id)) return
-  const d = document.createElement('div'); d.className = 'approval'; d.id = 'ap-' + m.request_id
+  const d = document.createElement('div'); d.className = 'approval reveal'; d.id = 'ap-' + m.request_id
   const h = document.createElement('strong'); h.textContent = `Otto wants to use ${m.tool_name}`
   const p = document.createElement('div'); p.textContent = m.description
   const pre = document.createElement('pre'); pre.textContent = m.input_preview
   const row = document.createElement('div'); row.className = 'row'
   for (const [label, behavior, cls] of [['Allow', 'allow', ''], ['Deny', 'deny', 'secondary']]) {
     const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.type = 'button'
-    b.onclick = () => { ws.send(JSON.stringify({ type: 'verdict', request_id: m.request_id, behavior, via: 'tap' })); d.remove(); add('sys', `${label} ${m.tool_name}`) }
+    b.onclick = () => {
+      if (ws.readyState !== 1) return
+      ws.send(JSON.stringify({ type: 'verdict', request_id: m.request_id, behavior, via: 'tap' })); d.dataset.verdict = behavior; d.dataset.tool = m.tool_name
+      row.querySelectorAll('button').forEach(x => { x.disabled = true }); b.textContent = behavior === 'allow' ? 'Allowing…' : 'Denying…' }
     row.appendChild(b)
   }
-  d.append(h, p, pre, row); log.appendChild(d); log.scrollTop = log.scrollHeight
+  d.append(h, p, pre, row); log.appendChild(d)
+  if (pre.scrollHeight > pre.clientHeight) {
+    const more = document.createElement('button'); more.type = 'button'; more.className = 'secondary'
+    const set = (open) => { d.classList.toggle('open', open); more.textContent = open ? 'Show less' : 'Show all'; more.setAttribute('aria-expanded', open) }
+    more.onclick = () => set(!d.classList.contains('open'))
+    set(false); row.appendChild(more)
+  }
+  toBottom()
+}
+// The card shrinks to its outcome once the gateway confirms. Closed without a tap here (voice, timeout): it just goes.
+function closeApproval(id) {
+  const d = document.getElementById('ap-' + id)
+  if (!d) return
+  const { verdict, tool } = d.dataset
+  if (!verdict) return d.remove()
+  const hadFocus = d.contains(document.activeElement) || document.activeElement === document.body
+  d.removeAttribute('id')
+  d.className = 'approval done' + (verdict === 'deny' ? ' denied' : '')
+  d.textContent = verdict === 'allow' ? `✓ Allowed ${tool}` : `Denied ${tool}`
+  if (hadFocus) $('text').focus()
 }
 
 // Downscale to <=720p and re-encode as JPEG, like the phone will.
@@ -130,25 +198,35 @@ async function toJpeg(file) {
   c.getContext('2d').drawImage(bmp, 0, 0, w, h)
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8))
   const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(blob) })
-  return { image: { mime: 'image/jpeg', data: b64, w, h }, url: URL.createObjectURL(blob) }
+  return { mime: 'image/jpeg', data: b64, w, h }
 }
 
 $('f').onsubmit = async (e) => {
   e.preventDefault()
   const text = $('text').value.trim()
-  if (!text || ws?.readyState !== 1) return
+  if (!text) return
+  if (ws?.readyState !== 1) { add('sys', 'Not sent: the gateway is offline. Your text is still in the box.'); return }
   const id = 'web-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   const msg = {
     type: 'ask', id, text, lang: $('lang').value,
     context: { time: new Date().toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, source: 'web', mode: 'normal' },
   }
-  let url
   const f = $('img').files[0]
-  if (f) { const j = await toJpeg(f); msg.image = j.image; url = j.url }
-  add('me', text, f ? `photo ${msg.image.w}×${msg.image.h}` : '', url)
-  sent.set(id, performance.now())
-  ws.send(JSON.stringify(msg))
+  // Show it at once: resizing a photo can take a while.
+  const mine = add('me', text, 'sending…', f && URL.createObjectURL(f))
+  const q = { t0: performance.now(), mine, answer: add('otto waiting', 'Thinking…'), photo: '' }
+  toBottom()
+  sent.set(id, q)
   $('text').value = ''; $('img').value = ''
+  try {
+    if (f) { msg.image = await toJpeg(f); q.photo = `photo ${msg.image.w}×${msg.image.h}` }
+    if (ws.readyState !== 1) throw new Error('the gateway connection dropped')
+    ws.send(JSON.stringify(msg))
+  } catch (err) {
+    setMeta(mine, 'not sent')
+    settle(id, 'sys', `Not sent: ${err.message}`)
+    if (!$('text').value) $('text').value = text
+  }
 }
 $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit() } })
 connect()

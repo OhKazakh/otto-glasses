@@ -14,10 +14,12 @@ final class Conversation {
   }
   /// Listening without a button held (after the wake phrase, or in the reply window).
   private(set) var handsFree = false
-  private(set) var heard = ""
+  private(set) var heard = "" { didSet { done = nil } }
   private(set) var answer = ""
   private(set) var card: String?
   private(set) var note: String?
+  /// What just succeeded after a yes, until the next question.
+  private(set) var done: String?
   private(set) var photoInFlight = false
   private(set) var turns: [TurnMeasurement] = []
   /// Writes from the brain waiting for a yes, first one is being asked about.
@@ -439,9 +441,11 @@ final class Conversation {
     let p = pending.removeFirst()
     let s = settings()
     audio.stopSpeaking()
+    done = nil
     if yes {
       do {
         report(p, ok: true, try await actions.run(p.action))
+        done = Lines.done[p.lang]
         await say(Lines.done, s)
       } catch {
         report(p, ok: false, "\(error)")
