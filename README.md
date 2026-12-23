@@ -167,10 +167,10 @@ mkdir -p ~/.otto/codex-home && CODEX_HOME=~/.otto/codex-home codex login
 | Memory | reads and writes the files | gets the files, asks for line changes | same as Codex |
 | Old saved photos | can look at them again | only the note | only the note |
 | Gmail | optional | **not available** | **not available** |
-| Voice approvals | asked, you answer by voice | never needed | never needed |
+| Voice approvals | asked, you answer by voice | only before saving to memory | same as Codex |
 | Clearing (idle hour, 4:00) | `/clear` | new thread; everything in `~/.otto/codex-home` but the sign-in is deleted | history dropped |
 
-Gmail is left off on purpose: these brains can't stop and ask you before a send. Reminders, calendar events and contacts work as before, because the phone itself reads them back and waits for your yes.
+Gmail is left off on purpose: the only thing the bridge asks you about with these brains is saving to memory, not sending. Reminders, calendar events and contacts work as before, because the phone itself reads them back and waits for your yes.
 
 An API or local model gets no tools at all. Codex runs in its read-only sandbox with the shell, image viewer, apps, plugins, hooks and sub-agents turned off. The bridge never passes a flag that loosens approvals or the sandbox, and `codex exec` turns down any approval request. The shell is off because that sandbox can still read files anywhere on your Mac.
 

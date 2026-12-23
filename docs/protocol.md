@@ -38,7 +38,7 @@ JSON text frames. Every message has `type`. Max frame 4 MB.
 | `brain` | `state` | brain connects or drops |
 | `ack` | `id`, `received_at` | every accepted `ask` |
 | `reply` | `id`, `speak`, `lang`, `card?`, `actions?` | the brain answered |
-| `approval` | `request_id`, `tool_name`, `description`, `input_preview` | Claude Code needs a yes/no |
+| `approval` | `request_id`, `tool_name`, `description`, `input_preview` | the brain needs a yes/no |
 | `approval_closed` | `request_id` | answered elsewhere, expired, or brain gone |
 | `error` | `id?`, `code`, `message` | see below |
 | `pong` | | reply to `ping` |
@@ -75,7 +75,7 @@ what is this?
 
 The brain answers with the MCP tool `reply({id, speak, lang, card?, actions?})`, once per id. A second reply for the same id returns an error to the brain.
 
-With `OTTO_BRAIN` set to another model, `bridge/src/brain/` takes the shim's place on `/shim` with the same messages: it turns each event into one run of that model and sends the `reply` itself. It sends no `approval`.
+With `OTTO_BRAIN` set to another model, `bridge/src/brain/` takes the shim's place on `/shim` with the same messages: it turns each event into one run of that model and sends the `reply` itself. It sends an `approval` only before a memory change, and makes the change only after an `allow`; no answer within 60 seconds counts as no.
 
 ## Photos
 Written to `~/.otto/inbox/<id>.jpg` (mode 600), deleted when the reply is delivered, when the ask fails, after 10 minutes, and when the gateway starts. Nothing in the inbox is synced or committed.
